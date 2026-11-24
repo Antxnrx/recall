@@ -11,11 +11,17 @@ Status key: ✅ Done · 🔄 In Progress · ⏳ Pending · ❌ Blocked
 | Task | Status | Last commit |
 |---|---|---|
 | Repo initialized + docs pushed (PRD, TRD, BRD, Milestones) | ✅ | `ad31a0c` |
-| Telegram Bot registered via @BotFather, token saved | ⏳ | — |
-| Supabase project created, schema deployed | ⏳ | — |
-| Backend skeleton running (health endpoint live) | ⏳ | — |
-| Telegram Mini App blank scaffold deployed to Vercel | ⏳ | — |
-| Even Hub simulator installed | ⏳ | — |
+| Telegram Bot registered via @BotFather, token saved | 🔄 | — |
+| Supabase project created (`zvifzpfnomjhskumjvqp`, ap-south-1), schema deployed | ✅ | `pending` |
+| Backend skeleton scaffolded (Hono + health endpoint, deps installed) | ✅ | `pending` |
+| Telegram Mini App scaffolded (React + Vite + Tailwind, deps installed) | ✅ | `pending` |
+| Even Hub simulator installed (`npm install -g @evenrealities/evenhub-simulator`) | 🔄 | — |
+
+**Remaining for M0 close:**
+- Add `SUPABASE_SERVICE_KEY` to `backend/.env` — get from [Supabase dashboard → Settings → API](https://supabase.com/dashboard/project/zvifzpfnomjhskumjvqp/settings/api)
+- Add `TELEGRAM_BOT_TOKEN` to `backend/.env` after @BotFather setup
+- Run `! npm install -g @evenrealities/evenhub-simulator`
+- Run `cd backend && npm run dev` → confirm health endpoint returns 200
 
 **Go/No-Go:** API health check returns 200. Mini App opens in Telegram without crashing.
 
