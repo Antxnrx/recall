@@ -14,7 +14,20 @@ people.get('/', async (c) => {
     .eq('user_id', userId)
     .order('updated_at', { ascending: false })
   if (error) return c.json({ error: error.message }, 500)
-  return c.json(data)
+
+  const enriched = await Promise.all(
+    (data ?? []).map(async (person) => {
+      const { data: mem } = await supabase
+        .from('memories')
+        .select('content')
+        .eq('person_id', person.id)
+        .order('captured_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      return { ...person, latest_memory: mem?.content ?? null }
+    })
+  )
+  return c.json(enriched)
 })
 
 people.get('/:id', async (c) => {

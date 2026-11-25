@@ -319,22 +319,33 @@ function simulateZone(zone) {
 }
 
 // ── Render ────────────────────────────────────────────────────────────────
+const ZONE_ARROWS  = ['↑', '↗', '→', '↓', '←', '↖']
+const ZONE_LABELS  = ['AHEAD', 'R-AHEAD', 'RIGHT', 'BEHIND', 'LEFT', 'L-AHEAD']
+
 function renderIdle() {
-  const names = Array.from({ length: CONFIG.ZONE_COUNT }, (_, i) => {
+  const populated = Array.from({ length: CONFIG.ZONE_COUNT }, (_, i) => {
     const p = state.zones[i]
-    return p ? p.name.split(' ')[0].toUpperCase() : null
+    return p ? { zone: i, person: p } : null
   }).filter(Boolean)
 
-  const compass = names.length
-    ? `← ${names.join(' · ')} →`
+  const count = populated.length
+
+  // Build mini zone-map row: show up to 5 zones horizontally
+  const zoneRow = count > 0
+    ? populated.map(({ zone, person }) =>
+        `<span class="zone-slot">${ZONE_ARROWS[zone]}&thinsp;${esc(person.name.split(' ')[0].toUpperCase())}</span>`
+      ).join('<span class="zone-sep">·</span>')
     : null
 
   sdk.setDisplay(`
     <div class="screen idle">
       <div class="logo">RECALL</div>
-      ${compass
-        ? `<div class="compass">${compass}</div>`
-        : `<div class="compass-empty">NO CONTACTS IN RANGE</div>`}
+      ${count > 0 ? `
+        <div class="contact-count">${count} CONTACT${count !== 1 ? 'S' : ''} IN RANGE</div>
+        <div class="zone-row">${zoneRow}</div>
+      ` : `
+        <div class="compass-empty">NO CONTACTS IN RANGE</div>
+      `}
       <div class="hint">Turn to find people &nbsp;·&nbsp; Hold temple to record</div>
     </div>
   `)

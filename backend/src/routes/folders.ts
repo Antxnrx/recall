@@ -97,10 +97,6 @@ folders.post('/merge', async (c) => {
     await supabase.from('folder_people').insert(
       personIds.map((person_id) => ({ folder_id: merged.id, person_id }))
     )
-    await supabase
-      .from('memories')
-      .update({ folder_id: merged.id })
-      .in('folder_id', folder_ids)
   }
 
   await supabase.from('folders').delete().in('id', folder_ids).eq('user_id', userId)

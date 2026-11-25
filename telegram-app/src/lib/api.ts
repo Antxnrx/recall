@@ -59,6 +59,9 @@ export const api = {
   },
 
   zones: {
+    list: (): Promise<Array<{ zone_index: number; people: Person }>> =>
+      USE_MOCK ? Promise.resolve([]) : request('/api/zones'),
+
     assign: (zone_index: number, person_id: string): Promise<void> =>
       USE_MOCK ? Promise.resolve() : request('/api/zones', { method: 'POST', body: JSON.stringify({ zone_index, person_id }) }),
   },

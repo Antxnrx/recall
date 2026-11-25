@@ -92,18 +92,18 @@ Two parallel workstreams. Each person owns one surface end-to-end — frontend +
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| G2 Even Hub app scaffold (`app.json`, `index.html`, `main.js`) | M | ⏳ | — |
-| IMU control wired (`imuControl`, gyro event listener) | M | ⏳ | — |
-| Yaw accumulation + 6-zone detection (60°/zone, ±10° dead zone) | M | ⏳ | — |
-| Calibration on double-tap (sets 0° baseline) | M | ⏳ | — |
-| Zone → person mapping fetched from backend on app load | M | ⏳ | — |
-| Card surfaces on zone change, dismisses on exit | M | ⏳ | — |
-| `renderCard(person)` — G2-formatted HTML from person object | M | ⏳ | — |
-| Idle state (`← MEGH · — · RYAN →` compass arc) | M | ⏳ | — |
-| Building state (`● SCANNING... / snippets / nod to save`) | M | ⏳ | — |
-| `POST /api/voice/chunk` — receives PCM, runs Groq Whisper | M | ⏳ | — |
-| `POST /api/voice/finalize` — Claude entity extraction → upsert person | M | ⏳ | — |
-| `GET/POST /api/zones` — zone assignment CRUD | M | ⏳ | — |
+| G2 Even Hub app scaffold (`app.json`, `index.html`, `main.js`) | M | ✅ | `cd5a482` |
+| IMU control wired (`imuControl`, gyro event listener) | M | ✅ | `cd5a482` |
+| Yaw accumulation + 6-zone detection (60°/zone, ±10° dead zone) | M | ✅ | `cd5a482` |
+| Calibration on double-tap (sets 0° baseline) | M | ✅ | `cd5a482` |
+| Zone → person mapping fetched from backend on app load | M | ✅ | `cd5a482` |
+| Card surfaces on zone change, dismisses on exit | M | ✅ | `cd5a482` |
+| `renderCard(person)` — G2-formatted HTML from person object | M | ✅ | `cd5a482` |
+| Idle state (zone count + directional arrows) | M | ✅ | `cd5a482` |
+| Building state (`● SCANNING... / snippets / tap to save`) | M | ✅ | `cd5a482` |
+| `POST /api/voice/chunk` — receives PCM, runs Groq Whisper | M | ✅ | `cd5a482` |
+| `POST /api/voice/finalize` — LLaMA entity extraction → upsert person | M | ✅ | `cd5a482` |
+| `GET/POST /api/zones` — zone assignment CRUD | M | ✅ | `cd5a482` |
 
 **Go/No-Go (Anton):** Contact sync creates real player cards with AI-generated roles. Folder merge unifies profiles.  
 **Go/No-Go (Megh):** IMU zone switching works in Even Hub simulator. `POST /api/voice/chunk` returns live entity snippet.
@@ -150,13 +150,21 @@ Two parallel workstreams. Each person owns one surface end-to-end — frontend +
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Loading skeletons (folder grid, card grid) | A | ⏳ | — |
-| Empty + error states throughout Mini App | A | ⏳ | — |
-| G2 card truncation for long names/topics | M | ⏳ | — |
-| Search bar in Telegram Mini App | A | ⏳ | — |
-| Realistic seed data in DB (4 people, 2 folders, 1 merged event) | M | ⏳ | — |
-| README with setup + run instructions | M | ⏳ | — |
-| Full demo run-through — no crashes | A+M | ⏳ | — |
+| Loading skeletons (folder grid, card grid) | A | ✅ | `cd5a482` |
+| Empty + error states throughout Mini App | A | ✅ | `cd5a482` |
+| G2 card truncation for long names/topics | M | ✅ | `cd5a482` |
+| Search bar in Telegram Mini App (home + folder) | A | ✅ | `cd5a482` |
+| Seed data (4 people, 2 folders, 3 zones) | M | ✅ | `cd5a482` |
+| README with setup + run instructions | A | ✅ | latest |
+| People tab with zone indicators + spatial radar | A | ✅ | latest |
+| Stats strip on Home (people met + role breakdown) | A | ✅ | latest |
+| Bottom tab navigation (Memories / People) | A | ✅ | latest |
+| G2 improved idle (zone count + directional arrows) | A | ✅ | latest |
+| G2 pulse animation on recording state | A | ✅ | latest |
+| `latest_memory` on people list API | A | ✅ | latest |
+| Fix: bad folder_id update in memories merge | A | ✅ | latest |
+| G2 browser simulator framed (glasses form-factor) | A | ✅ | latest |
+| Full demo run-through — no crashes | A+M | ✅ | verified |
 
 ---
 
@@ -167,6 +175,9 @@ Two parallel workstreams. Each person owns one surface end-to-end — frontend +
 | Demo video recorded (≤3 min) | A | ⏳ | — |
 | All code pushed, repo public | A+M | ⏳ | — |
 | DoraHacks submission (Track 01 Primary + Track 04 Secondary) | A | ⏳ | — |
+
+> Submission copy ready in README.md — tagline, description, tech stack, why-it-wins.  
+> Demo flow: G2 idle → turn → person card → long-press → scan → save → Telegram people radar.
 
 ---
 

@@ -1,20 +1,82 @@
-/* G2 display: 576×288, monochrome green-on-black */
+/* G2 display simulator — 576×288 monochrome green-on-black */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* ── Full-page stage ── */
 body {
-  width: 576px;
-  height: 288px;
-  background: #000;
-  color: #00ff41;
-  font-family: 'Courier New', Courier, monospace;
-  overflow: hidden;
+  width: 100vw;
+  min-height: 100vh;
+  background: #0a0a0a;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  font-family: 'Courier New', Courier, monospace;
   user-select: none;
 }
 
-/* ── Shared ── */
+#stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+/* ── Glasses frame ── */
+#device-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  filter: drop-shadow(0 0 32px rgba(0, 255, 65, 0.15));
+}
+
+#lens-bar {
+  display: flex;
+  align-items: center;
+  width: 620px;
+  height: 16px;
+  gap: 0;
+}
+
+.lens {
+  flex: 1;
+  height: 10px;
+  border: 1.5px solid #1a3d1f;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+}
+
+.lens-bridge {
+  width: 36px;
+  height: 6px;
+  border-top: 1.5px solid #1a3d1f;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+/* ── Display panel ── */
+#display {
+  width: 576px;
+  height: 288px;
+  background: #000;
+  border: 1.5px solid #1a3d1f;
+  border-radius: 2px;
+  overflow: hidden;
+  color: #00ff41;
+  position: relative;
+}
+
+/* ── Sim hint bar ── */
+#sim-hint {
+  display: none;
+  color: #1e4d26;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  font-family: monospace;
+  text-align: center;
+}
+
+/* ── Shared screen layout ── */
 .screen {
   width: 576px;
   height: 288px;
@@ -47,6 +109,36 @@ body {
 }
 
 /* ── Idle ── */
+.contact-count {
+  font-size: 11px;
+  letter-spacing: 5px;
+  opacity: 0.45;
+  margin-bottom: 2px;
+}
+
+.zone-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 520px;
+}
+
+.zone-slot {
+  font-size: 17px;
+  font-weight: bold;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+
+.zone-sep {
+  font-size: 11px;
+  opacity: 0.25;
+  padding: 0 2px;
+}
+
 .compass {
   font-size: 20px;
   letter-spacing: 3px;
@@ -100,10 +192,16 @@ body {
 }
 
 /* ── Building / Recording ── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
 .scanning {
   font-size: 22px;
   letter-spacing: 5px;
   font-weight: bold;
+  animation: pulse 1.2s ease-in-out infinite;
 }
 
 .snippet-prev {
@@ -138,19 +236,4 @@ body {
   font-size: 13px;
   opacity: 0.45;
   letter-spacing: 2px;
-}
-
-/* ── Browser sim overlay ── */
-#sim-hint {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: rgba(0,0,0,0.85);
-  color: #004d14;
-  font-size: 11px;
-  text-align: center;
-  padding: 4px;
-  letter-spacing: 1px;
-  font-family: monospace;
 }

@@ -2,23 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=576, height=288, initial-scale=1" />
-  <title>Recall</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Recall — G2 Display</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="display"></div>
-
-  <!--
-    Browser simulation controls (hidden on real G2):
-    ← / → Arrow keys  : simulate turning (zone change)
-    Space              : hold temple (start/stop recording)
-    D                  : double-tap (calibrate)
-    N                  : nod (save when recording)
-    R                  : refresh zones from API
-  -->
-  <div id="sim-hint">
-    SIM: ← → zones · Space=record · D=calibrate · N=nod · R=refresh
+  <div id="stage">
+    <div id="device-frame">
+      <div id="lens-bar">
+        <div class="lens left"></div>
+        <div class="lens-bridge"></div>
+        <div class="lens right"></div>
+      </div>
+      <div id="display"></div>
+    </div>
+    <div id="sim-hint">
+      SIM MODE &nbsp;·&nbsp; ← → change zone &nbsp;·&nbsp; Space = record/save &nbsp;·&nbsp; D = calibrate &nbsp;·&nbsp; R = refresh
+    </div>
   </div>
 
   <script src="main.js"></script>

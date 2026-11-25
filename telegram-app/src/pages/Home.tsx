@@ -72,8 +72,17 @@ export default function Home() {
     ? folders.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
     : folders
 
+  const totalPeople = [...new Map(
+    folders.flatMap(f => f.people).map(p => [p.id, p])
+  ).values()]
+
+  const roleCounts = totalPeople.reduce<Record<string, number>>((acc, p) => {
+    acc[p.role_badge] = (acc[p.role_badge] ?? 0) + 1
+    return acc
+  }, {})
+
   return (
-    <div style={{ minHeight: '100vh', background: '#1c1c1e', paddingBottom: 32 }}>
+    <div style={{ minHeight: '100vh', background: '#1c1c1e', paddingBottom: 80 }}>
       {/* Header */}
       <div style={{ padding: '16px 20px 12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -145,6 +154,31 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* Stats strip */}
+      {!loading && !selecting && !searchQuery && totalPeople.length > 0 && (
+        <div style={{ padding: '0 16px 14px', display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none' }}>
+          <div style={{
+            padding: '6px 14px', borderRadius: 20, background: '#2c2c2e',
+            fontSize: 12, color: '#8e8e93', fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0,
+          }}>
+            {totalPeople.length} people met
+          </div>
+          {Object.entries(roleCounts).map(([role, count]) => {
+            const roleColors: Record<string, { color: string; icon: string }> = { Builder: { color: '#3B82F6', icon: '⬡' }, Trader: { color: '#10B981', icon: '◈' }, Creator: { color: '#F59E0B', icon: '◇' }, Investor: { color: '#8B5CF6', icon: '◆' }, Protocol: { color: '#EC4899', icon: '⬢' }, Other: { color: '#6B7280', icon: '○' } }
+            const { color, icon } = roleColors[role] ?? { color: '#6B7280', icon: '○' }
+            return (
+              <div key={role} style={{
+                padding: '6px 12px', borderRadius: 20,
+                background: `${color}18`, border: `1px solid ${color}30`,
+                fontSize: 12, color, fontWeight: 600, whiteSpace: 'nowrap', flexShrink: 0,
+              }}>
+                {icon} {count} {role}{count !== 1 ? 's' : ''}
+              </div>
+            )
+          })}
+        </div>
+      )}
 
       {/* Grid */}
       <div style={{ padding: '4px 16px 0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
