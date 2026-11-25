@@ -9,8 +9,10 @@ interface Props {
   person: PersonDetail | null
   open: boolean
   onClose: () => void
-  onAssignZone?: (personId: string) => void
+  onAssignZone?: (personId: string, zoneIndex: number) => void
 }
+
+const ZONES = ['Ahead', 'Right-Ahead', 'Right', 'Behind', 'Left', 'Left-Ahead']
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime()
@@ -22,7 +24,8 @@ function timeAgo(iso: string): string {
 }
 
 export default function CardDetail({ person, open, onClose, onAssignZone }: Props) {
-  const [zoneAssigned, setZoneAssigned] = useState(false)
+  const [zoneAssigned, setZoneAssigned] = useState<number | null>(null)
+  const [pickingZone, setPickingZone] = useState(false)
 
   if (!person) return null
   const badge = BADGE_CONFIG[person.role_badge]
@@ -33,15 +36,16 @@ export default function CardDetail({ person, open, onClose, onAssignZone }: Prop
     }
   }
 
-  const handleAssignZone = () => {
+  const handleAssignZone = (zoneIndex: number) => {
     WebApp.HapticFeedback.impactOccurred('medium')
-    onAssignZone?.(person.id)
-    setZoneAssigned(true)
-    setTimeout(() => setZoneAssigned(false), 2000)
+    onAssignZone?.(person.id, zoneIndex)
+    setZoneAssigned(zoneIndex)
+    setPickingZone(false)
+    setTimeout(() => setZoneAssigned(null), 3000)
   }
 
   return (
-    <BottomSheet open={open} onClose={onClose}>
+    <BottomSheet open={open} onClose={() => { setPickingZone(false); onClose() }}>
       {/* Header */}
       <div style={{ padding: '20px 20px 16px', display: 'flex', alignItems: 'center', gap: 14 }}>
         <Avatar name={person.name} role={person.role_badge} size={56} avatarUrl={person.avatar_url} />
@@ -52,7 +56,7 @@ export default function CardDetail({ person, open, onClose, onAssignZone }: Prop
           )}
           {person.mutual_groups.length > 0 && (
             <div style={{ fontSize: 12, color: '#636366', marginTop: 3 }}>
-              {person.mutual_groups.length} mutual group{person.mutual_groups.length > 1 ? 's' : ''}
+              {person.mutual_groups.length} mutual group{person.mutual_groups.length !== 1 ? 's' : ''}
             </div>
           )}
         </div>
@@ -69,7 +73,7 @@ export default function CardDetail({ person, open, onClose, onAssignZone }: Prop
           {badge.icon} {person.role_badge}
         </span>
         <div style={{ fontSize: 13, color: '#636366' }}>
-          Level {person.level} · {person.message_count} messages
+          Lv {person.level} · {person.message_count} msgs
         </div>
       </div>
 
@@ -100,9 +104,7 @@ export default function CardDetail({ person, open, onClose, onAssignZone }: Prop
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {person.memories.map(m => (
               <div key={m.id} style={{
-                background: '#2c2c2e',
-                borderRadius: 12,
-                padding: '10px 12px',
+                background: '#2c2c2e', borderRadius: 12, padding: '10px 12px',
                 borderLeft: `2px solid ${badge.color}`,
               }}>
                 <div style={{ fontSize: 13, color: '#e5e5ea', lineHeight: 1.4 }}>"{m.content}"</div>
@@ -112,6 +114,41 @@ export default function CardDetail({ person, open, onClose, onAssignZone }: Prop
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Zone picker */}
+      {pickingZone && (
+        <div style={{ padding: '0 20px 16px' }}>
+          <div style={{ fontSize: 12, color: '#636366', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            Which direction on G2?
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            {ZONES.map((label, i) => (
+              <button
+                key={i}
+                onClick={() => handleAssignZone(i)}
+                style={{
+                  padding: '10px 6px', borderRadius: 10,
+                  background: '#2c2c2e', color: '#fff',
+                  border: '1px solid #3a3a3c',
+                  fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
+                }}
+              >
+                <span style={{ fontSize: 16 }}>
+                  {['⬆️', '↗️', '➡️', '⬇️', '⬅️', '↖️'][i]}
+                </span>
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => setPickingZone(false)}
+            style={{ width: '100%', marginTop: 8, padding: '10px', background: 'none', color: '#636366', border: 'none', fontSize: 14, cursor: 'pointer' }}
+          >
+            Cancel
+          </button>
         </div>
       )}
 
@@ -130,20 +167,28 @@ export default function CardDetail({ person, open, onClose, onAssignZone }: Prop
             Open in Telegram
           </button>
         )}
-        <button
-          onClick={handleAssignZone}
-          style={{
-            width: '100%', padding: '13px',
-            background: zoneAssigned ? '#1c3a1c' : '#2c2c2e',
-            color: zoneAssigned ? '#30d158' : '#fff',
-            border: `1px solid ${zoneAssigned ? '#30d158' : 'rgba(255,255,255,0.1)'}`,
-            borderRadius: 12,
-            fontSize: 15, fontWeight: 600, cursor: 'pointer',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          {zoneAssigned ? '✓ Direction set on G2' : 'Set direction on G2'}
-        </button>
+        {!pickingZone && (
+          <button
+            onClick={() => {
+              if (zoneAssigned !== null) return
+              WebApp.HapticFeedback.impactOccurred('light')
+              setPickingZone(true)
+            }}
+            style={{
+              width: '100%', padding: '13px',
+              background: zoneAssigned !== null ? '#1c3a1c' : '#2c2c2e',
+              color: zoneAssigned !== null ? '#30d158' : '#fff',
+              border: `1px solid ${zoneAssigned !== null ? '#30d158' : 'rgba(255,255,255,0.1)'}`,
+              borderRadius: 12,
+              fontSize: 15, fontWeight: 600, cursor: zoneAssigned !== null ? 'default' : 'pointer',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            {zoneAssigned !== null
+              ? `✓ Set to ${ZONES[zoneAssigned]} on G2`
+              : 'Set direction on G2'}
+          </button>
+        )}
       </div>
     </BottomSheet>
   )

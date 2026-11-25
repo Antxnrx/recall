@@ -10,13 +10,23 @@ export default function Home() {
   const navigate = useNavigate()
   const [folders, setFolders] = useState<Folder[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [showMerge, setShowMerge] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
-  useEffect(() => {
-    api.folders.list().then(f => { setFolders(f); setLoading(false) })
-  }, [])
+  function load() {
+    setLoading(true)
+    setError(null)
+    api.folders.list()
+      .then(f => setFolders(f))
+      .catch(() => setError('Failed to load memories'))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => { load() }, [])
 
   useEffect(() => {
     if (selecting) {
@@ -58,41 +68,80 @@ export default function Home() {
     WebApp.HapticFeedback.notificationOccurred('success')
   }
 
+  const filtered = searchQuery.trim()
+    ? folders.filter(f => f.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : folders
+
   return (
     <div style={{ minHeight: '100vh', background: '#1c1c1e', paddingBottom: 32 }}>
       {/* Header */}
-      <div style={{ padding: '16px 20px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: '#fff', letterSpacing: '-0.5px' }}>
-            Recall
-          </h1>
-          <p style={{ margin: '2px 0 0', fontSize: 13, color: '#636366' }}>
-            {selecting ? `${selectedIds.length} selected` : `${folders.length} memories`}
-          </p>
+      <div style={{ padding: '16px 20px 12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: '#fff', letterSpacing: '-0.5px' }}>
+              Recall
+            </h1>
+            <p style={{ margin: '2px 0 0', fontSize: 13, color: '#636366' }}>
+              {selecting
+                ? `${selectedIds.length} selected`
+                : searchQuery
+                  ? `${filtered.length} result${filtered.length !== 1 ? 's' : ''}`
+                  : `${folders.length} memor${folders.length !== 1 ? 'ies' : 'y'}`}
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {selecting ? (
+              <button
+                onClick={() => setShowMerge(true)}
+                disabled={selectedIds.length < 2}
+                style={{
+                  padding: '8px 16px',
+                  background: selectedIds.length >= 2 ? '#0a84ff' : '#2c2c2e',
+                  color: selectedIds.length >= 2 ? '#fff' : '#636366',
+                  border: 'none', borderRadius: 20,
+                  fontSize: 14, fontWeight: 600, cursor: selectedIds.length >= 2 ? 'pointer' : 'default',
+                  transition: 'all 0.15s',
+                }}
+              >
+                Merge {selectedIds.length >= 2 ? `(${selectedIds.length})` : ''}
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  WebApp.HapticFeedback.impactOccurred('light')
+                  setSearchOpen(v => !v)
+                  if (searchOpen) setSearchQuery('')
+                }}
+                style={{
+                  width: 32, height: 32, borderRadius: '50%',
+                  background: searchOpen ? '#0a84ff' : '#2c2c2e',
+                  border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 15, cursor: 'pointer', color: searchOpen ? '#fff' : '#8e8e93',
+                  transition: 'all 0.15s',
+                }}
+              >
+                🔍
+              </button>
+            )}
+          </div>
         </div>
-        {selecting ? (
-          <button
-            onClick={() => setShowMerge(true)}
-            disabled={selectedIds.length < 2}
-            style={{
-              padding: '8px 16px',
-              background: selectedIds.length >= 2 ? '#0a84ff' : '#2c2c2e',
-              color: selectedIds.length >= 2 ? '#fff' : '#636366',
-              border: 'none', borderRadius: 20,
-              fontSize: 14, fontWeight: 600, cursor: selectedIds.length >= 2 ? 'pointer' : 'default',
-              transition: 'all 0.15s',
-            }}
-          >
-            Merge {selectedIds.length >= 2 ? `(${selectedIds.length})` : ''}
-          </button>
-        ) : (
-          <div style={{
-            width: 32, height: 32, borderRadius: '50%',
-            background: '#2c2c2e',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 16, color: '#8e8e93', cursor: 'pointer',
-          }}>
-            ⚙
+
+        {/* Search input */}
+        {searchOpen && !selecting && (
+          <div style={{ marginTop: 10 }}>
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search memories…"
+              style={{
+                width: '100%', boxSizing: 'border-box',
+                padding: '10px 14px',
+                background: '#2c2c2e', color: '#fff',
+                border: '1px solid #3a3a3c', borderRadius: 12,
+                fontSize: 15, outline: 'none',
+              }}
+            />
           </div>
         )}
       </div>
@@ -108,14 +157,36 @@ export default function Home() {
               animation: 'shimmer 1.5s infinite',
             }} />
           ))
-        ) : folders.length === 0 ? (
+        ) : error ? (
           <div style={{ gridColumn: '1/-1', padding: '60px 0', textAlign: 'center' }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>📁</div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: '#fff', marginBottom: 6 }}>No memories yet</div>
-            <div style={{ fontSize: 14, color: '#636366' }}>Memories appear after you meet people with Recall on G2</div>
+            <div style={{ fontSize: 32, marginBottom: 12 }}>⚠️</div>
+            <div style={{ fontSize: 15, fontWeight: 600, color: '#fff', marginBottom: 6 }}>{error}</div>
+            <button
+              onClick={load}
+              style={{
+                marginTop: 8, padding: '10px 24px',
+                background: '#0a84ff', color: '#fff',
+                border: 'none', borderRadius: 20,
+                fontSize: 14, fontWeight: 600, cursor: 'pointer',
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div style={{ gridColumn: '1/-1', padding: '60px 0', textAlign: 'center' }}>
+            <div style={{ fontSize: 40, marginBottom: 12 }}>{searchQuery ? '🔍' : '📁'}</div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: '#fff', marginBottom: 6 }}>
+              {searchQuery ? 'No results' : 'No memories yet'}
+            </div>
+            <div style={{ fontSize: 14, color: '#636366' }}>
+              {searchQuery
+                ? `Nothing matches "${searchQuery}"`
+                : 'Memories appear after you meet people with Recall on G2'}
+            </div>
           </div>
         ) : (
-          folders.map(folder => (
+          filtered.map(folder => (
             <FolderCard
               key={folder.id}
               folder={folder}
