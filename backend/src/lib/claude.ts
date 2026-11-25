@@ -1,6 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk'
+import Groq from 'groq-sdk'
 
-const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+const client = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
 export type RoleBadge = 'Builder' | 'Trader' | 'Creator' | 'Investor' | 'Protocol' | 'Other'
 
@@ -25,10 +25,7 @@ ${input.bio ? `Bio: ${input.bio}` : ''}
 ${input.mutual_groups?.length ? `Mutual groups: ${input.mutual_groups.join(', ')}` : ''}
 
 Respond with JSON only, no markdown:
-{
-  "role": "<one of: Builder, Trader, Creator, Investor, Protocol, Other>",
-  "topics": ["<2-4 short topic tags>"]
-}
+{"role":"<Builder|Trader|Creator|Investor|Protocol|Other>","topics":["<2-4 short tags>"]}
 
 Role definitions:
 - Builder: developer, engineer, hacker, founder building a product
@@ -36,19 +33,19 @@ Role definitions:
 - Creator: designer, writer, artist, marketer, content
 - Investor: VC, angel, fund, scout
 - Protocol: core team at a protocol/L1/L2, researcher
-- Other: unclear or doesn't fit`
-
-  const msg = await client.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 128,
-    messages: [{ role: 'user', content: prompt }],
-  })
-
-  const text = msg.content[0].type === 'text' ? msg.content[0].text.trim() : '{}'
+- Other: unclear`
 
   try {
+    const completion = await client.chat.completions.create({
+      model: 'llama-3.1-8b-instant',
+      max_tokens: 128,
+      messages: [{ role: 'user', content: prompt }],
+    })
+
+    const text = completion.choices[0]?.message?.content?.trim() ?? '{}'
     const parsed = JSON.parse(text) as { role: RoleBadge; topics: string[] }
     const validRoles: RoleBadge[] = ['Builder', 'Trader', 'Creator', 'Investor', 'Protocol', 'Other']
+
     return {
       role: validRoles.includes(parsed.role) ? parsed.role : 'Other',
       topics: Array.isArray(parsed.topics) ? parsed.topics.slice(0, 4) : [],
