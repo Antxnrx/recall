@@ -1,0 +1,156 @@
+/* G2 display: 576×288, monochrome green-on-black */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  width: 576px;
+  height: 288px;
+  background: #000;
+  color: #00ff41;
+  font-family: 'Courier New', Courier, monospace;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+/* ── Shared ── */
+.screen {
+  width: 576px;
+  height: 288px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px 32px;
+  position: relative;
+}
+
+.logo {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 8px;
+  opacity: 0.3;
+}
+
+.hint {
+  position: absolute;
+  bottom: 14px;
+  font-size: 11px;
+  opacity: 0.35;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+/* ── Idle ── */
+.compass {
+  font-size: 20px;
+  letter-spacing: 3px;
+  font-weight: bold;
+  text-align: center;
+  max-width: 520px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compass-empty {
+  font-size: 16px;
+  opacity: 0.3;
+  letter-spacing: 4px;
+}
+
+/* ── Person card ── */
+.person-name {
+  font-size: 38px;
+  font-weight: bold;
+  letter-spacing: 5px;
+  line-height: 1;
+}
+
+.person-divider {
+  font-size: 11px;
+  color: #004d14;
+  letter-spacing: 0;
+  opacity: 0.6;
+}
+
+.person-role {
+  font-size: 15px;
+  letter-spacing: 3px;
+  opacity: 0.85;
+}
+
+.person-topics {
+  font-size: 13px;
+  opacity: 0.55;
+  letter-spacing: 1.5px;
+}
+
+.person-snippet {
+  font-size: 12px;
+  opacity: 0.45;
+  font-style: italic;
+  text-align: center;
+  max-width: 480px;
+}
+
+/* ── Building / Recording ── */
+.scanning {
+  font-size: 22px;
+  letter-spacing: 5px;
+  font-weight: bold;
+}
+
+.snippet-prev {
+  font-size: 12px;
+  opacity: 0.35;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.snippet-live {
+  font-size: 16px;
+  opacity: 0.9;
+  letter-spacing: 1.5px;
+  text-align: center;
+  max-width: 500px;
+}
+
+/* ── Saving / Saved / Calibrated ── */
+.big-icon {
+  font-size: 36px;
+  opacity: 0.8;
+  line-height: 1;
+}
+
+.big-label {
+  font-size: 26px;
+  letter-spacing: 8px;
+  font-weight: bold;
+}
+
+.sub-label {
+  font-size: 13px;
+  opacity: 0.45;
+  letter-spacing: 2px;
+}
+
+/* ── Browser sim overlay ── */
+#sim-hint {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(0,0,0,0.85);
+  color: #004d14;
+  font-size: 11px;
+  text-align: center;
+  padding: 4px;
+  letter-spacing: 1px;
+  font-family: monospace;
+}

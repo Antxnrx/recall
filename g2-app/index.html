@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=576, height=288, initial-scale=1" />
+  <title>Recall</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="display"></div>
+
+  <!--
+    Browser simulation controls (hidden on real G2):
+    ← / → Arrow keys  : simulate turning (zone change)
+    Space              : hold temple (start/stop recording)
+    D                  : double-tap (calibrate)
+    N                  : nod (save when recording)
+    R                  : refresh zones from API
+  -->
+  <div id="sim-hint">
+    SIM: ← → zones · Space=record · D=calibrate · N=nod · R=refresh
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import people from './routes/people.js'
 import folders from './routes/folders.js'
 import telegram from './routes/telegram.js'
 import zones from './routes/zones.js'
+import voice from './routes/voice.js'
 import { initBot } from './routes/telegram.js'
 
 const app = new Hono()
@@ -23,6 +24,7 @@ app.route('/api/people', people)
 app.route('/api/folders', folders)
 app.route('/api/telegram', telegram)
 app.route('/api/zones', zones)
+app.route('/api/voice', voice)
 
 const port = Number(process.env.PORT) || 3000
 console.log(`Recall API running on http://localhost:${port}`)

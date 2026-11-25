@@ -1,0 +1,9 @@
+{
+  "name": "Recall",
+  "packageName": "recall.g2app",
+  "version": "1.0.0",
+  "description": "Spatial social memory layer — see player cards for people around you",
+  "main": "index.html",
+  "permissions": ["imu", "audio"],
+  "screenOrientation": "landscape"
+}
