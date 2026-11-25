@@ -1,8 +1,8 @@
 import type { Folder, Person, PersonDetail } from '../types'
 import { mockFolders, mockPeople } from './mock'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
-const USE_MOCK = !import.meta.env.VITE_API_URL
+const API_URL = import.meta.env.VITE_API_URL
+const USE_MOCK = !API_URL
 
 function getInitData(): string {
   try {
