@@ -49,20 +49,21 @@ Two parallel workstreams. Each person owns one surface end-to-end — frontend +
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Shared TypeScript types (`Person`, `Folder`, `Memory`) | A | ⏳ | — |
-| API client `src/lib/api.ts` with mock data fallback | A | ⏳ | — |
-| Role badge color system (Builder · Trader · Creator · Investor · Protocol · Other) | A | ⏳ | — |
-| `PlayerCard` component (name, badge, level, topics, memory snippet) | A | ⏳ | — |
-| `FolderCard` component (name, date range, people count, stacked avatars) | A | ⏳ | — |
-| Home — 2-col folder grid | A | ⏳ | — |
-| Folder view — 2–3 col card grid + role filter chips | A | ⏳ | — |
-| Card detail — bottom sheet (full profile, stats, memories timeline) | A | ⏳ | — |
-| Folder rename (long press → input → save) | A | ⏳ | — |
-| Merge selection UI (long press → multi-select → Merge button) | A | ⏳ | — |
-| Merge animation (two folder cards collide → one) | A | ⏳ | — |
-| Telegram haptics on all tap interactions | A | ⏳ | — |
-| Dark theme wired to Telegram CSS variables | A | ⏳ | — |
-| All routes navigable (Home → Folder → Card detail) | A | ⏳ | — |
+| Shared TypeScript types (`Person`, `Folder`, `Memory`) | A | ✅ | `pending` |
+| API client `src/lib/api.ts` with mock data fallback | A | ✅ | `pending` |
+| Role badge color system (Builder · Trader · Creator · Investor · Protocol · Other) | A | ✅ | `pending` |
+| `PlayerCard` component (name, badge, level, topics, memory snippet) | A | ✅ | `pending` |
+| `FolderCard` component (name, date range, people count, stacked avatars) | A | ✅ | `pending` |
+| Home — 2-col folder grid | A | ✅ | `pending` |
+| Folder view — 2–3 col card grid + role filter chips | A | ✅ | `pending` |
+| Card detail — bottom sheet (full profile, stats, memories timeline) | A | ✅ | `pending` |
+| Folder rename (inline input in folder header) | A | ✅ | `pending` |
+| Merge selection UI (long press → multi-select → Merge button) | A | ✅ | `pending` |
+| Merge flow (confirm → name → merge with loading state) | A | ✅ | `pending` |
+| Telegram haptics on all tap interactions | A | ✅ | `pending` |
+| Dark theme wired to Telegram CSS variables | A | ✅ | `pending` |
+| All routes navigable (Home → Folder → Card detail) | A | ✅ | `pending` |
+| Build passes clean (tsc + vite) | A | ✅ | `pending` |
 
 **Go/No-Go:** Full UI navigable with mock data. Merge animation plays. Looks finished on a phone screen.
 
