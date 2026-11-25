@@ -103,12 +103,15 @@ telegram.post('/sync', telegramAuth, async (c) => {
         topics,
         level: 1,
         message_count: 0,
-        mutual_groups: 0,
+        mutual_groups: [],
       })
       .select('id')
       .single()
 
-    if (personErr || !person) continue
+    if (personErr || !person) {
+      console.error('Person insert failed:', personErr?.message, personErr?.details)
+      continue
+    }
 
     await supabase.from('folder_people').insert({ folder_id: folderId, person_id: person.id })
     synced++
