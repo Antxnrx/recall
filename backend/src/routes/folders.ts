@@ -6,18 +6,8 @@ const folders = new Hono()
 
 folders.use('*', telegramAuth)
 
-async function getUserId(telegramId: number): Promise<string | null> {
-  const { data } = await supabase
-    .from('recall_users')
-    .select('id')
-    .eq('telegram_id', telegramId)
-    .single()
-  return data?.id ?? null
-}
-
 folders.get('/', async (c) => {
-  const userId = await getUserId(c.get('telegramUser').id)
-  if (!userId) return c.json({ error: 'User not found' }, 404)
+  const userId = c.get('userId')
 
   const { data: folderRows, error } = await supabase
     .from('folders')
@@ -27,7 +17,6 @@ folders.get('/', async (c) => {
 
   if (error) return c.json({ error: error.message }, 500)
 
-  // attach people to each folder
   const enriched = await Promise.all(
     (folderRows ?? []).map(async (folder) => {
       const { data: fp } = await supabase
@@ -43,27 +32,21 @@ folders.get('/', async (c) => {
 })
 
 folders.post('/', async (c) => {
-  const userId = await getUserId(c.get('telegramUser').id)
-  if (!userId) return c.json({ error: 'User not found' }, 404)
-
+  const userId = c.get('userId')
   const body = await c.req.json()
   const { data, error } = await supabase
     .from('folders')
     .insert({ ...body, user_id: userId })
     .select()
     .single()
-
   if (error) return c.json({ error: error.message }, 500)
   return c.json(data, 201)
 })
 
 folders.patch('/:id', async (c) => {
-  const userId = await getUserId(c.get('telegramUser').id)
-  if (!userId) return c.json({ error: 'User not found' }, 404)
-
+  const userId = c.get('userId')
   const { id } = c.req.param()
   const { name } = await c.req.json<{ name: string }>()
-
   const { data, error } = await supabase
     .from('folders')
     .update({ name })
@@ -71,22 +54,18 @@ folders.patch('/:id', async (c) => {
     .eq('user_id', userId)
     .select()
     .single()
-
   if (error) return c.json({ error: error.message }, 500)
   return c.json(data)
 })
 
 folders.post('/merge', async (c) => {
-  const userId = await getUserId(c.get('telegramUser').id)
-  if (!userId) return c.json({ error: 'User not found' }, 404)
-
+  const userId = c.get('userId')
   const { folder_ids, name } = await c.req.json<{ folder_ids: string[]; name: string }>()
 
   if (!folder_ids || folder_ids.length < 2) {
     return c.json({ error: 'Need at least 2 folders to merge' }, 400)
   }
 
-  // Collect date range from source folders
   const { data: sourceFolders, error: fetchErr } = await supabase
     .from('folders')
     .select('*')
@@ -99,7 +78,6 @@ folders.post('/merge', async (c) => {
   const date_start = dates.sort()[0]
   const date_end = dates.sort().at(-1)
 
-  // Create merged folder
   const { data: merged, error: createErr } = await supabase
     .from('folders')
     .insert({ user_id: userId, name, date_start, date_end })
@@ -108,7 +86,6 @@ folders.post('/merge', async (c) => {
 
   if (createErr) return c.json({ error: createErr.message }, 500)
 
-  // Collect all unique person IDs across source folders
   const { data: sourceLinks } = await supabase
     .from('folder_people')
     .select('person_id')
@@ -120,18 +97,14 @@ folders.post('/merge', async (c) => {
     await supabase.from('folder_people').insert(
       personIds.map((person_id) => ({ folder_id: merged.id, person_id }))
     )
-
-    // Re-assign memories from source folders to merged folder
     await supabase
       .from('memories')
       .update({ folder_id: merged.id })
       .in('folder_id', folder_ids)
   }
 
-  // Delete source folders
   await supabase.from('folders').delete().in('id', folder_ids).eq('user_id', userId)
 
-  // Return merged folder with people attached
   const { data: fp } = await supabase
     .from('folder_people')
     .select('people(*)')

@@ -6,9 +6,11 @@ const USE_MOCK = !API_URL
 
 function getInitData(): string {
   try {
-    return window.Telegram?.WebApp?.initData || ''
+    const initData = window.Telegram?.WebApp?.initData || ''
+    if (!initData && import.meta.env.DEV) return 'dev'
+    return initData
   } catch {
-    return ''
+    return import.meta.env.DEV ? 'dev' : ''
   }
 }
 

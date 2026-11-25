@@ -7,43 +7,25 @@ const people = new Hono()
 people.use('*', telegramAuth)
 
 people.get('/', async (c) => {
-  const tgUser = c.get('telegramUser')
-
-  const { data: recallUser } = await supabase
-    .from('recall_users')
-    .select('id')
-    .eq('telegram_id', tgUser.id)
-    .single()
-
-  if (!recallUser) return c.json({ error: 'User not found' }, 404)
-
+  const userId = c.get('userId')
   const { data, error } = await supabase
     .from('people')
     .select('*')
-    .eq('user_id', recallUser.id)
+    .eq('user_id', userId)
     .order('updated_at', { ascending: false })
-
   if (error) return c.json({ error: error.message }, 500)
   return c.json(data)
 })
 
 people.get('/:id', async (c) => {
-  const tgUser = c.get('telegramUser')
+  const userId = c.get('userId')
   const { id } = c.req.param()
-
-  const { data: recallUser } = await supabase
-    .from('recall_users')
-    .select('id')
-    .eq('telegram_id', tgUser.id)
-    .single()
-
-  if (!recallUser) return c.json({ error: 'User not found' }, 404)
 
   const { data: person, error } = await supabase
     .from('people')
     .select('*')
     .eq('id', id)
-    .eq('user_id', recallUser.id)
+    .eq('user_id', userId)
     .single()
 
   if (error || !person) return c.json({ error: 'Not found' }, 404)
@@ -58,48 +40,28 @@ people.get('/:id', async (c) => {
 })
 
 people.post('/', async (c) => {
-  const tgUser = c.get('telegramUser')
+  const userId = c.get('userId')
   const body = await c.req.json()
-
-  const { data: recallUser } = await supabase
-    .from('recall_users')
-    .select('id')
-    .eq('telegram_id', tgUser.id)
-    .single()
-
-  if (!recallUser) return c.json({ error: 'User not found' }, 404)
-
   const { data, error } = await supabase
     .from('people')
-    .insert({ ...body, user_id: recallUser.id })
+    .insert({ ...body, user_id: userId })
     .select()
     .single()
-
   if (error) return c.json({ error: error.message }, 500)
   return c.json(data, 201)
 })
 
 people.patch('/:id', async (c) => {
-  const tgUser = c.get('telegramUser')
+  const userId = c.get('userId')
   const { id } = c.req.param()
   const body = await c.req.json()
-
-  const { data: recallUser } = await supabase
-    .from('recall_users')
-    .select('id')
-    .eq('telegram_id', tgUser.id)
-    .single()
-
-  if (!recallUser) return c.json({ error: 'User not found' }, 404)
-
   const { data, error } = await supabase
     .from('people')
     .update(body)
     .eq('id', id)
-    .eq('user_id', recallUser.id)
+    .eq('user_id', userId)
     .select()
     .single()
-
   if (error) return c.json({ error: error.message }, 500)
   return c.json(data)
 })
