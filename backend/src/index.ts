@@ -2,6 +2,12 @@ import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
+import auth from './routes/auth.js'
+import people from './routes/people.js'
+import folders from './routes/folders.js'
+import telegram from './routes/telegram.js'
+import zones from './routes/zones.js'
+import { initBot } from './routes/telegram.js'
 
 const app = new Hono()
 
@@ -12,17 +18,15 @@ app.get('/api/health', (c) => {
   return c.json({ ok: true, service: 'recall-api', ts: new Date().toISOString() })
 })
 
-// Routes mounted here as milestones progress
-// import people from './routes/people.js'
-// import folders from './routes/folders.js'
-// import voice from './routes/voice.js'
-// import telegram from './routes/telegram.js'
-// app.route('/api/people', people)
-// app.route('/api/folders', folders)
-// app.route('/api/voice', voice)
-// app.route('/api/telegram', telegram)
+app.route('/api/auth', auth)
+app.route('/api/people', people)
+app.route('/api/folders', folders)
+app.route('/api/telegram', telegram)
+app.route('/api/zones', zones)
 
 const port = Number(process.env.PORT) || 3000
 console.log(`Recall API running on http://localhost:${port}`)
+
+initBot()
 
 serve({ fetch: app.fetch, port })
