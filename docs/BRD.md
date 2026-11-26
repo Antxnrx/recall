@@ -1,193 +1,169 @@
 # Business Requirements Document — Recall
 
-**Version:** 1.0  
-**Date:** November 25, 2026  
-**Hackathon:** Heads Up: Even Realities Hackathon (Nov 23–29, 2026)  
-**Author:** Anton Raj Singh
+**Version:** 2.0
+**Date:** November 26, 2026
+**Hackathon:** Heads Up: Even Realities Hackathon (Nov 23–29, 2026)
+**Authors:** Anton Raj Singh, Megh Vyas
 
 ---
 
-## 1. Executive Summary
+## 1. Executive summary
 
-Recall is a spatial social memory layer for Even Realities G2 and Telegram. It captures the people you meet — when you face them physically, their context surfaces on your G2 lens in real-time. All memories are organized visually in a Telegram Mini App as player cards and event folders.
+Recall is a camera-free assistant for Even Realities G2 and Telegram that handles the moments around meetings — and the first people memory the remembered can see into. On the glasses: who you're about to meet, one-tap "running late" that really moves the meeting (with undo), and notes that capture only the wearer's voice. On Telegram: consent-based connect, receipts that let people approve, edit or delete what's stored about them, a shared "next steps" card both sides lock, and a vault of everyone you've met.
 
-This document establishes the business case for building Recall: the market opportunity it addresses, its positioning against existing solutions, the competitive differentiation it delivers, and the hackathon prize strategy it enables.
-
----
-
-## 2. The Opportunity
-
-### 2.1 The smart glasses moment
-
-Smart glasses have failed commercially for a decade because they solved the wrong problem. Google Glass put a camera on your face. Meta Ray-Ban put speakers in your ears. Neither answered the question users actually have: *what can this do that my phone cannot?*
-
-The answer is **ambient, hands-free context**. The only experience that is genuinely better on a wearable display than on a phone is one that surfaces information at the exact moment it's needed, without requiring the user to reach, tap, or look away. Social context — who is this person, what did we talk about, what do we share — is the highest-value ambient context in human interaction.
-
-Even Realities G2 is the first smart glasses product that gets the form factor right: lightweight, fashionable, socially acceptable. The hardware is ready. The software layer for social intelligence doesn't exist yet.
-
-### 2.2 Market context
-
-| Market | Size (2026) | CAGR |
-|---|---|---|
-| Smart glasses & AR wearables | ~$6.2B | 28% |
-| Personal AI assistants (consumer) | ~$12B | 35% |
-| CRM & professional networking tools | ~$8B | 14% |
-| Telegram Mini App ecosystem | Nascent | Hypergrowth |
-
-Recall sits at the intersection of all four. It's a consumer product with a professional use case, powered by AI, built on the fastest-growing messaging platform's developer ecosystem.
-
-### 2.3 Telegram as the distribution layer
-
-Telegram has 950M+ monthly active users. The Mini Apps ecosystem — launched in 2022 and accelerating through 2026 — has proven that users will transact, play, and work inside Telegram. The key insight: Telegram is where your contacts already live. Building a social memory product on top of an existing contact graph is dramatically easier than starting from scratch. Recall doesn't ask users to migrate their relationships — it enriches the ones they already have.
+It scores highly with every stakeholder in the room: Even (its privacy philosophy as a product), TVM Ventures (a Telegram-native consent graph), Daos Hub's networking crowd (their own week), and the judging rubric (estimated 93/100 if executed with proof).
 
 ---
 
-## 3. Problem Statement
+## 2. The opportunity
 
-### 3.1 The professional networking problem
+### 2.1 The smart-glasses moment
+- IDC: ~**13M smart glasses in 2026**, ~25M (~$7.5B) by 2030; Meta 68.7% of Q2 2026 shipments.
+- Counterpoint H1 2026: AI glasses **+263%** YoY; display segment **+449%**; Rokid 41%, Meta 37%, **Even Realities 11% (#3)**.
+- Owners' top benefits (S&P Global, Q3 2026): **productivity 44%**, **memory support 20%**.
 
-The average person attends 15–30 professional events per year. At each event, they meet 30–80 new people. Within 72 hours, they've retained meaningful context for fewer than 10% of those interactions. The contacts are in their phone. The context is gone.
+### 2.2 Even Realities
+- $150M at ~$1B (Jul 2026), profitable; buyers mostly professionals 30–50, a third executives.
+- Camera-free by conviction; CEO's open letter calls for a temporary ban on camera glasses; "the default has to be collect nothing".
+- Even Hub: **891 apps, 555 creators** (25 Nov 2026) — the only open, populated display-glasses store; free-only.
 
-This is not a motivation problem. People want to remember. It's an **interface problem** — existing tools require active capture at exactly the wrong moment (mid-conversation), on exactly the wrong device (a phone that signals disengagement).
+### 2.3 The camera backlash is an opening
+- Meta: US class action over contractors reviewing intimate footage; Senate inquiry; German consumer federation (vzbv) action filed 24–25 Nov 2026; face-recognition plans criticised.
+- Every one of those is camera- or consent-driven. A **consent-first** people memory on **camera-free** glasses is the opposite position.
 
-### 3.2 The relationship maintenance problem
+### 2.4 Telegram as the distribution and identity layer
+- ~1B monthly users; Mini Apps are where Telegram users already transact and work.
+- The Bot API makes consent explicit: a bot can only talk to people who chose to start it.
+- TVM Ventures' stated arc: Payments (TON) → Communications (**Telegram Mini Apps**) → Authorization.
 
-Weak ties — acquaintances, contacts from past events, collaborators from one project — are the most valuable professional relationships and the hardest to maintain. When someone resurfaces six months later, the context window is gone. The interaction starts cold.
+---
 
-The cost: missed opportunities, awkward re-introductions, relationships that should compound but don't.
+## 3. Problem statement
 
-### 3.3 Why existing solutions fail
+### 3.1 The meeting-moment problem
+Lateness, walking in unprepared, forgotten promises — all fixable only by pulling out a phone at the wrong moment.
 
-No existing product solves this end-to-end:
+### 3.2 The relationship problem
+People meet 30–80 people per event and retain little within 72 hours. Weak ties go cold; promises slip.
 
-| Product | Capture | Context | Wearable | Spatial | Telegram |
+### 3.3 The trust problem
+Every memory tool stores notes about people who never agreed and can never see them; ambient recorders capture bystanders. That's what makes smart glasses socially toxic.
+
+### 3.4 Why existing solutions fail
+
+| Product | Acts on calendar | People memory | Remembered person can see/edit | Captures only wearer | Display glasses |
 |---|---|---|---|---|---|
-| **Recall** | Ambient + Telegram | Full graph | G2 | **Yes** | **Yes** |
-| Omi pendant | Always-on voice | Transcripts | No display | No | No |
-| Limitless clip | Always-on voice | Transcripts | No display | No | No |
-| Rewind (Mac) | Screen + mic | Local search | No | No | No |
-| Notion / Notes | Manual | Manual | No | No | No |
-| Contacts apps | Manual | None | No | No | No |
-| LinkedIn | Manual + network | Professional only | No | No | No |
-
-The closest competitor — Omi — captures ambient audio and builds a knowledge graph. It has no display. The context lives on a phone app the user has to open. Recall is what happens when you give Omi a G2 as its display layer and Telegram as its social layer.
+| **Recall** | **Yes, with undo** | **Yes** | **Yes (receipts)** | **Yes (hardware)** | **G2** |
+| Even Dashboard / 15+ Hub calendar apps | No (read-only) | No | — | — | G2 |
+| Glance Brief, Nod (hackathon) | No (read-only) | No | — | — | G2 |
+| Clay, Dex, Folk, Monica, Covve | No | Yes | No | — | No |
+| Limitless, Omi, Plaud | No | Transcripts | No | Partly (Limitless consent mode; discontinued) | No display |
+| Bee (Amazon) | No | Yes | No | Focuses on wearer (voiceprint) | No display |
+| Meta Ray-Ban / Display | No calendar actions found | Face-recognition plans (criticised) | No | No | Display model only |
+| Cue (LA Hacks 2026, G2) | No | Say a name → cards | No | — | G2 |
 
 ---
 
-## 4. Solution Positioning
+## 4. Solution positioning
 
 ### 4.1 Positioning statement
-
-For web3 builders, investors, and professionals who attend events and need to maintain a growing network, **Recall is the first spatial social memory layer** that surfaces relationship context on a wearable display at the exact moment it's needed, with a visual memory vault that lives where your relationships already do — Telegram.
-
-Unlike passive voice recorders (Omi, Limitless) that capture everything and surface nothing, and unlike manual tools (Notion, contacts apps) that require effort at the wrong time, Recall is **ambient, spatial, and instant**.
+For professionals who live in back-to-back meetings and events, **Recall** is the assistant on your glasses that moves your meetings, shows you who's next, and captures what you promised — and the first people memory the people in it can see, correct and delete. Unlike calendar widgets it acts; unlike recorders and CRMs it's built on consent.
 
 ### 4.2 The three differentiators
 
-**1. Spatial context, not list context**
+**1. It acts, safely.** One tap moves the meeting and tells everyone; preview, confirm, 5-second undo; never deletes. Organiser-aware.
 
-Every existing memory tool is a list. Scroll, search, find. Recall is spatial — the people in your life exist in the directions around you. This is not a UX preference; it's a paradigm shift. Spatial memory is how humans naturally recall relationships ("I met her on my left at the coffee table"). Recall mirrors that.
+**2. It only hears you.** Hold-to-talk, and on hardware every frame the glasses tag as someone else's voice is dropped before anything is sent. No voiceprints. No bystander transcripts.
 
-**2. The player card format**
-
-A contact card is sterile. A player card is a person. Role badge, level, topics, stats, memories — a card that communicates who someone is in 3 seconds. Combined with the visual folder structure in the Telegram Mini App, Recall turns your social graph from a contact list into a living memory vault. The closest analogy: a Pokédex for the people in your life.
-
-**3. Memory by experience, not by date**
-
-No other product lets you organize memories by experience. `1/12/2026` and `2/12/2026` are just dates. `ETHIndia 2026` is a chapter. The folder merge feature is a small UI gesture with large psychological weight — it lets users think about their social memory the way they actually think about their life: in terms of experiences, events, chapters, not calendar days.
+**3. The remembered are in the loop.** Ask-to-Remember receipts (approve · edit · delete) and the Same Card both sides lock turn a private dossier into a shared, trusted record — and turn every meeting into a two-sided Telegram touchpoint.
 
 ---
 
-## 5. Hackathon Strategy
+## 5. Hackathon strategy
 
-### 5.1 Track eligibility analysis
-
-The hackathon has four tracks and one special prize:
-
-| Track | Our integration | Strength |
+### 5.1 Track eligibility
+| Track | Integration | Role |
 |---|---|---|
-| **01 · Messaging & News** | Telegram Mini App as full memory vault surface | **Primary — this is the product** |
-| 04 · AI Assistants & Work | Claude for entity extraction, role classification | Secondary — genuine AI integration |
-| Special: Best Telegram | Telegram as core surface, not an afterthought | Eligible — $1,000 |
-
-**Why Track 01 is the right primary:**
-- Telegram is not an add-on to Recall — it's the main interface where users spend time with their memories
-- The Mini App is the visually rich, design-forward surface that will impress judges
-- 90% of Track 04 submissions (most of the 54) ignore Telegram entirely — Track 01 is less crowded
+| **04 · AI Assistants & Work** | Google Calendar writes + Claude + Groq; brief asks for "move a meeting by voice" | **Primary** (~10 entries) |
+| 01 · Messaging & News | Telegram bot + Mini App vault, receipts, follow-ups | Secondary |
+| Best Telegram Integration | Telegram is identity, consent, delivery and vault | Eligible ($1,000) |
 
 ### 5.2 Prize ceiling
-
-A project can win one cash prize (the highest). But the Best Telegram prize is separate:
-
-| Prize | Amount | Path |
-|---|---|---|
-| Grand Prize | $2,000 + 2 pairs G2 | Win overall (all tracks compete) |
-| Track 01 — 1st place | $1,250 + 1–2 pairs G2 | Win Messaging & News track |
-| Best Telegram Integration | $1,000 | Best Telegram use, any track |
-| **Maximum realistic ceiling** | **$3,250 + G2 pairs** | Track win + Telegram special |
+A project wins at most one cash prize: Grand Prize $2,000 + 2 G2 · Track 1st $1,250 + G2 · Track 2nd $375 · Best Telegram $1,000.
 
 ### 5.3 Judging criteria alignment
+| Criterion | Weight | Score | Why |
+|---|---|---|---|
+| Usefulness on G2 | 30% | 5 | Daily meetings + the people in them |
+| Read and write (judged first) | 25% | 5 | Calendar move, receipt actions, Same Card lock + follow-up — one tap each |
+| Technical execution | 20% | 4 | Real Google + Telegram integrations, tests, evals |
+| UX for display and voice | 15% | 4 | One card, quiet lens, short phrases |
+| Business potential and safety | 10% | 5 | Consent by construction; two-sided growth |
+| **Total** | | **93** | ≈95 with proof · ≈59 mocked |
 
-| Criterion | Weight | Recall's position |
-|---|---|---|
-| Usefulness on G2 | 30% | **Strong** — solves a real pain felt by every event attendee. Demonstrates in 10 seconds. |
-| Read and write | 25% | **Strong** — nod to save (write), card surfaces (read), voice to reply (write). Every interaction is 1 gesture. |
-| Technical execution | 20% | **Medium** — IMU + voice pipeline is genuinely novel. Risk: solo build. |
-| UX for display and voice | 15% | **Strong** — card format is native to the monochrome display. Player card language is immediately legible. |
-| Business potential | 10% | **Strong** — clear persona, Telegram distribution, post-hackathon roadmap exists. |
-
-**Projected total score:** High — the top two criteria (55% combined) are where Recall wins most clearly.
-
-### 5.4 The demo moment
-
-A 3-minute demo video should follow this structure:
-
-**0:00–0:20** — The problem. 30 seconds of real footage from an event. Names forgotten. Notes never taken. Cards exchanged but never followed up.
-
-**0:20–1:00** — G2 experience. Walk into a room, face right → card surfaces. Face left → different card. Face forward → new person building in real time. Nod to save. No phone, no hands, no effort.
-
-**1:00–2:00** — Telegram Mini App. Open the app. See today's folder auto-generated. Card grid of everyone met today. Tap a card → full profile, Recall snippet, last Telegram messages. Rename the folder. Demo the merge.
-
-**2:00–2:30** — The spatial angle. Nobody else used the IMU. Show the head-turning → card-surfacing as a full-screen interaction. The differentiator is visual and undeniable.
-
-**2:30–3:00** — Close. One line: "Every person you meet, remembered. Every conversation, organized. Without ever picking up your phone."
+### 5.4 The demo moment (≤ 3 min, opens on a write)
+1. **0:00–0:10** — Founder at Daos Week, phone in pocket, already late.
+2. **0:10–0:35** — Push 15 → Google Calendar moves live, guests notified → Undo shown once → lens goes dark.
+3. **0:35–0:55** — Attendee card: "Sarah · LayerZero · you owe: audit report".
+4. **0:55–1:15** — Sarah scans Recall's QR → her card appears.
+5. **1:15–1:40** — Megh holds the temple and dictates. Only his voice is captured.
+6. **1:40–2:05** — **Sarah's phone gets the receipt; she edits one line.**
+7. **2:05–2:30** — **Both views show the Same Card → both Lock → follow-ups land in Telegram.**
+8. **2:30–2:55** — No camera, no hidden notes. Telegram as the people graph. Roadmap.
 
 ---
 
-## 6. Competitive Moat (Post-Hackathon)
+## 6. Stakeholder view
 
-If Recall is developed beyond the hackathon, the defensibility comes from three sources:
-
-**1. The knowledge graph compounds**  
-Every person added, every memory captured, every folder merged makes the product more valuable to its user. This is a classic data moat — the graph after one year of ETHIndia, DevCon, and ETHGlobal is worth something that a new user cannot replicate by switching tools.
-
-**2. Telegram distribution**  
-The Mini App is shared between users when they meet — "open Recall to add me." The product grows through the same mechanism by which relationships are formed. Network effects are native to the product, not bolted on.
-
-**3. G2 exclusivity window**  
-The Even Realities G2 developer ecosystem is nascent. Building the definitive social memory app now — before the platform is crowded — creates a first-mover advantage that is worth more than any technical feature.
+| Stakeholder | What they want | How Recall delivers | Our estimate |
+|---|---|---|---|
+| **Even Realities** | Calm, camera-free professional utility; something new vs the catalogue; publishable; showcases the SDK | Its privacy philosophy as a working product; first calendar write on the platform; uses `speakerRole` | 9.5/10 |
+| **TVM Ventures** | Telegram-native, fundable wedge; consent/authorization | Telegram is identity + consent + delivery; Mini App vault; TON roadmap | 8.5/10 |
+| **Daos Hub audience** | Something that fits their networking week | Their exact week, on stage | 9/10 |
+| **Google / Telegram** (platforms) | ToS compliance | Official APIs only; minimal scopes; no user-account Telegram access | Low risk |
+| **Partner VCs** | Market, model, defensibility | Two-sided consent network; subscription + teams + events | 8.5/10 |
 
 ---
 
-## 7. Risks and Mitigations
+## 7. Competitive moat (post-hackathon)
 
-| Risk | Business impact | Mitigation |
-|---|---|---|
-| Privacy concerns (ambient audio) | High — could kill adoption | v1 uses manual trigger only. Future versions: local STT processing, explicit consent per session, nothing stored raw. |
-| Telegram API limitations on contact access | Medium — limits card generation | Mutual contacts only (both users started bot). Clear enough for demo; grows naturally as adoption grows. |
-| G2 hardware supply constraint | Low — hackathon uses simulator | Demo entirely in simulator; judges understand. |
-| Solo build scope risk | Medium — may not finish all features | Priority stack: Telegram Mini App first (most demo value), G2 second, voice pipeline third. |
+1. **Two-sided network.** Every receipt and Same Card puts the other person in Recall's Telegram flow; consent grows the graph.
+2. **Trust as the product.** Receipts, wearer-only capture and never-delete are rules competitors' business models (data, recording) can't easily adopt.
+3. **Telegram distribution.** "Scan my Recall" is the growth loop.
+4. **First calendar writes on Even Hub.** Publish before others copy.
+5. **Portable glasses layer.** Backend + Telegram work without glasses; the lens layer can port to MentraOS (also on G2) or Meta Display web apps.
 
 ---
 
-## 8. Future Roadmap
+## 8. Business model
+- **Free:** one calendar, vault, receipts.
+- **Pro ($6–8/mo):** multiple calendars, Outlook, unlimited Same Cards, reminders, priority models.
+- **Teams:** shared vaults for sales/BD/recruiting; admin controls; consent records.
+- **Events:** organisers pay for attendee connect + Same Card at conferences (venue-paid model, like Smartify/Bloomberg Connects in museums).
+- **Enterprise:** Even's Enterprise SDK (alpha since 10 Nov 2026) for managed G2 fleets.
 
-| Version | Timeline | Key addition |
+---
+
+## 9. Risks and mitigations
+
+| Risk | Impact | Mitigation |
 |---|---|---|
-| v1 — Hackathon | Nov 2026 | Core: G2 spatial cards + Telegram Mini App + manual capture |
-| v2 — Post-hackathon | Q1 2027 | Always-on ambient Recall + real-time entity extraction |
-| v3 — Platform | Q2 2027 | Multi-device (AirPods, Vision Pro) + iOS companion app |
-| v4 — Enterprise | Q3 2027 | Team shared memory folders for sales, recruiting, BD |
-| v5 — Ecosystem | Q4 2027 | Open API: third-party integrations (Notion, Linear, Calendly) |
+| Receipts make people write fewer candid notes | Medium | Private "about the meeting" notes stay owner-only; profile notes go through receipts |
+| Receipts used to harass | Medium | Rate limits; block/report in the bot; delete is always available to the subject |
+| `speakerRole` accuracy unknown | Medium | Fail closed; hold-to-talk; honest claim |
+| Two-sided features need both users | Medium | Works one-sided (receipts only need a bot start); demo with two accounts |
+| Google OAuth verification before public launch | Medium | Testing mode now; verification in December |
+| Even Hub ToS restricts messaging plug-ins | Low | List as productivity; messaging lives in Telegram, not on the lens |
+| Simulator-only demo | Medium | Scripted, labelled recording; limitations section |
 
-The enterprise angle — sales reps who meet 50 prospects at a conference, recruiters who interview 30 candidates in a day, BD leads who need to maintain 200 weak ties — represents a defensible B2B revenue stream with willingness to pay that consumer users don't have.
+---
+
+## 10. Future roadmap
+
+| Version | Timeline | Additions |
+|---|---|---|
+| v1 — Hackathon | Nov 2026 | Running late + undo, attendee cards, wearer-only notes, QR connect, receipts, Same Card, vault |
+| v1.1 | Dec 2026 | Even Hub publish (productivity); ERDN; folder merge; pit-crew cues |
+| v1.2 | Q1 2027 | Location "leave now" + arrival brief; Outlook; Hindi/Hinglish dictation (Sarvam) |
+| v2 | Q2 2027 | Teams + events; "Met ✓" mutual records on TON; camera-free confirm-on-lens payments (Telegram/TON) |
+| v3 | H2 2027 | Ports: MentraOS, Meta Display web apps; open API |

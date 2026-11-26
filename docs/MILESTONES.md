@@ -1,179 +1,168 @@
 # Milestones — Recall
 
-Living tracker. Updated after every meaningful commit.  
-Status key: ✅ Done · 🔄 In Progress · ⏳ Pending · ❌ Blocked  
+Living tracker. Updated after every meaningful commit.
+Status key: ✅ Done · 🔄 In Progress · ⏳ Pending · ❌ Blocked
 Owner key: **A** = Anton · **M** = Megh
 
 ---
 
 ## Work split overview
 
-Two parallel workstreams. Each person owns one surface end-to-end — frontend + backend for that surface.
+Two parallel workstreams. Each person owns one surface end-to-end.
 
 | Workstream | Owner | Covers |
 |---|---|---|
-| **Telegram workstream** | **Anton** | Mini App UI · Backend people/folder routes · Telegram Bot · Contact sync · Claude role classification |
-| **G2 workstream** | **Megh** | G2 Even Hub app · IMU + zone detection · Card rendering · Voice pipeline · Groq STT · Claude entity extraction |
-| **Shared** | **Both** | M0 foundation · M4 integration · M5 polish · M6 demo |
+| **Telegram workstream** | **Anton** | Bot (grammY): `/start`, `/pair`, QR connect, receipts, Same Card messages, follow-up delivery, nudges · Mini App: vault, person sheet, receipt view, Same Card view, My QR · people/folder/receipt routes · `initData` auth |
+| **G2 workstream** | **Megh** | G2 Even Hub app (all lens pages) · pairing + Google OAuth · Calendar running late + undo · voice pipeline (wearer-only filter, Groq, Claude intent/extraction) · Same Card engine · tests, evals, `.ehpk` |
+| **Shared** | **Both** | M0, integration (M4), polish (M5), submission (M6) |
 
-**Why this split is fair:**
-- Anton: 1 frontend (Mini App) + 4 backend routes + 1 bot + 1 AI call
-- Megh: 1 frontend (G2 app) + 2 backend routes + IMU SDK + 2 AI integrations (Whisper + Claude)
-- Both surfaces have equal demo weight — neither is more important
+**Sync points:** end of 26 Nov (first real write + first QR card) · end of 27 Nov (golden path).
 
-**Parallel start:** Workstreams are independent from M1. No blocking between them.  
-**Sync point:** M4 — golden path test: G2 capture → Megh's voice backend → DB → Anton's Telegram Mini App shows new card.
+**Golden path:**
+> G2: Push 15 → Calendar moves → Undo · swipe to Sarah's card · hold, dictate → save
+> Telegram: Sarah gets the receipt → edits → both Lock the Same Card → follow-ups delivered
 
 ---
 
 ## M0 — Foundation
-> Everything that must exist before product code starts.
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Repo + all docs pushed (PRD, TRD, BRD, Milestones) | A | ✅ | `ad31a0c` |
-| Backend + Telegram app scaffolded, Supabase schema deployed | A | ✅ | `c2bb5c6` |
-| `SUPABASE_SERVICE_KEY` → `backend/.env` (Supabase dashboard → Settings → API) | M | ⏳ | — |
-| `TELEGRAM_BOT_TOKEN` → `backend/.env` (register via @BotFather) | A | ⏳ | — |
-| `ANTHROPIC_API_KEY` → `backend/.env` | M | ⏳ | — |
-| `GROQ_API_KEY` → `backend/.env` | M | ⏳ | — |
-| Even Hub simulator installed (`npm i -g @evenrealities/evenhub-simulator`) | M | ⏳ | — |
-| `cd backend && npm run dev` → health endpoint returns 200 | M | ⏳ | — |
+| Repo + docs v1 (PRD, TRD, BRD, Milestones) | A | ✅ | `ad31a0c` |
+| Backend + Telegram app scaffolded, Supabase schema v1 deployed | A | ✅ | `c2bb5c6` |
+| Docs v2 (Recall × meeting moments, consent layer) | M | ✅ | this commit |
+| Migration `002_recall_v2.sql` applied (TRD §5.5) | A | ⏳ | — |
+| `TELEGRAM_BOT_TOKEN`, webhook secret → `backend/.env` | A | ⏳ | — |
+| `SUPABASE_SERVICE_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY` → `backend/.env` | M | ⏳ | — |
+| Google Cloud project (Testing mode), Calendar + Gmail APIs, OAuth client, test users | M | ⏳ | — |
+| Backend deployed to a public HTTPS origin; `/api/health` → 200 | M | ⏳ | — |
+| Even Hub simulator + CLI installed; G2 app scaffold (`asr` template) renders | M | ⏳ | — |
+| Seed: demo Google account with a Daos Week calendar; 2 Telegram test accounts | Both | ⏳ | — |
 
-**Go/No-Go:** `GET /api/health` → 200. Mini App blank page loads in Telegram without crash.
+**Go/No-Go:** health 200 on the deployed origin; Mini App opens in Telegram; simulator shows a page.
 
 ---
 
-## M1 — Telegram Mini App: Static *(Anton)*
-> Full visual UI on mock data. Design locked. No real API calls yet.
+## M1 — First real write + first card (26 Nov)
 
+### Megh
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Shared TypeScript types (`Person`, `Folder`, `Memory`) | A | ⏳ | — |
-| API client `src/lib/api.ts` with mock data fallback | A | ⏳ | — |
-| Role badge color system (Builder · Trader · Creator · Investor · Protocol · Other) | A | ⏳ | — |
-| `PlayerCard` component (name, badge, level, topics, memory snippet) | A | ⏳ | — |
-| `FolderCard` component (name, date range, people count, stacked avatars) | A | ⏳ | — |
-| Home — 2-col folder grid | A | ⏳ | — |
-| Folder view — 2–3 col card grid + role filter chips | A | ⏳ | — |
-| Card detail — bottom sheet (full profile, stats, memories timeline) | A | ⏳ | — |
-| Folder rename (long press → input → save) | A | ⏳ | — |
-| Merge selection UI (long press → multi-select → Merge button) | A | ⏳ | — |
-| Merge animation (two folder cards collide → one) | A | ⏳ | — |
-| Telegram haptics on all tap interactions | A | ⏳ | — |
-| Dark theme wired to Telegram CSS variables | A | ⏳ | — |
-| All routes navigable (Home → Folder → Card detail) | A | ⏳ | — |
+| `POST /api/pair/start`, `GET /api/pair/status` | M | ⏳ | — |
+| Google OAuth start/callback (browser), encrypted tokens | M | ⏳ | — |
+| `GET /api/next` (event + attendees, pre-formatted lines) | M | ⏳ | — |
+| `POST /api/late` → actions → `/confirm` → `/undo` (reverse patch) | M | ⏳ | — |
+| Organiser check (`organizer.self`) + late note path | M | ⏳ | — |
+| G2 pages on fixtures: pairing, idle, next, late list, confirm, undo countdown | M | ⏳ | — |
+| Root double tap → `shutDownPageContainer(1)` | M | ⏳ | — |
 
-**Go/No-Go:** Full UI navigable with mock data. Merge animation plays. Looks finished on a phone screen.
+### Anton
+| Task | Owner | Status | Last commit |
+|---|---|---|---|
+| Bot `/start` + Mini App launch button | A | ⏳ | — |
+| Bot `/pair CODE` → link device → **Connect Google Calendar** button | A | ⏳ | — |
+| Connect code + `/start <code>` QR connect → create both cards → today's folder | A | ⏳ | — |
+| Mini App skeleton: Home (folders), Folder (player cards), Person sheet, My QR | A | ⏳ | — |
+| `initData` HMAC middleware | A | ⏳ | — |
+
+**Go/No-Go:** **Tap "Push 15" in the simulator moves a real Google Calendar event; Undo restores it. Scanning the QR creates a card in the Mini App.**
 
 ---
 
-## M2 — Backend + Bot *(split by workstream)*
+## M2 — Voice, receipts, Same Card (27 Nov)
 
-### Anton — Telegram backend
-> People + folder routes. Telegram Bot. Contact sync. Role classification.
-
+### Megh
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Telegram `initData` HMAC auth middleware | A | ⏳ | — |
-| `POST /api/auth/telegram` | A | ⏳ | — |
-| `GET /api/people` + `GET /api/people/:id` | A | ⏳ | — |
-| `POST /api/people` + `PATCH /api/people/:id` | A | ⏳ | — |
-| `GET /api/folders` + `POST /api/folders` + `PATCH /api/folders/:id` | A | ⏳ | — |
-| `POST /api/folders/merge` (unified profile logic on overlap) | A | ⏳ | — |
-| Telegram Bot `/start` → Mini App launch button | A | ⏳ | — |
-| `POST /api/telegram/sync` — fetch mutual contacts, store people in DB | A | ⏳ | — |
-| Claude role + topic classification (runs during contact sync) | A | ⏳ | — |
-| Today's folder auto-created on first sync | A | ⏳ | — |
+| Mic capture on long press; 15 s cap | M | ⏳ | — |
+| Wearer-only filter (`speakerRole` ≠ self → drop; dev toggle for simulator) | M | ⏳ | — |
+| `POST /api/voice`: PCM → WAV → Groq → Claude (command vs note) | M | ⏳ | — |
+| Intent + `chrono-node`; clarify card | M | ⏳ | — |
+| Note extraction (person, company, role badge, topics, commitments) | M | ⏳ | — |
+| Attendee player cards on lens (from vault) | M | ⏳ | — |
+| `/api/notes/confirm` → triggers receipt | M | ⏳ | — |
+| Same Card engine + `/lock`; lens view | M | ⏳ | — |
 
-### Megh — G2 + voice backend
-> G2 app scaffold. IMU. Card rendering. Groq STT. Claude entity extraction.
-
+### Anton
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| G2 Even Hub app scaffold (`app.json`, `index.html`, `main.js`) | M | ⏳ | — |
-| IMU control wired (`imuControl`, gyro event listener) | M | ⏳ | — |
-| Yaw accumulation + 6-zone detection (60°/zone, ±10° dead zone) | M | ⏳ | — |
-| Calibration on double-tap (sets 0° baseline) | M | ⏳ | — |
-| Zone → person mapping fetched from backend on app load | M | ⏳ | — |
-| Card surfaces on zone change, dismisses on exit | M | ⏳ | — |
-| `renderCard(person)` — G2-formatted HTML from person object | M | ⏳ | — |
-| Idle state (`← MEGH · — · RYAN →` compass arc) | M | ⏳ | — |
-| Building state (`● SCANNING... / snippets / nod to save`) | M | ⏳ | — |
-| `POST /api/voice/chunk` — receives PCM, runs Groq Whisper | M | ⏳ | — |
-| `POST /api/voice/finalize` — Claude entity extraction → upsert person | M | ⏳ | — |
-| `GET/POST /api/zones` — zone assignment CRUD | M | ⏳ | — |
+| Receipt message with Approve · Edit · Delete | A | ⏳ | — |
+| Receipt Mini App view (edit form); hard delete | A | ⏳ | — |
+| Consent status on notes (✓ ✎ ○) in Person sheet | A | ⏳ | — |
+| Same Card Mini App view + Lock | A | ⏳ | — |
+| Follow-up delivery with Share button after both lock | A | ⏳ | — |
 
-**Go/No-Go (Anton):** Contact sync creates real player cards with AI-generated roles. Folder merge unifies profiles.  
-**Go/No-Go (Megh):** IMU zone switching works in Even Hub simulator. `POST /api/voice/chunk` returns live entity snippet.
+**Go/No-Go:** golden path works end to end without manual steps.
 
 ---
 
-## M3 — Telegram Mini App: Live *(Anton)*
-> Swap mock data for real API. Full Telegram surface working end-to-end.
+## M3 — Vault + nudges (28 Nov)
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| `initData` sent with every API request (auth wired) | A | ⏳ | — |
-| Home loads real folders from `GET /api/folders` | A | ⏳ | — |
-| Folder view loads real people from backend | A | ⏳ | — |
-| Card detail shows real memories + Telegram history | A | ⏳ | — |
-| Rename + merge persist to DB and reflect instantly in UI | A | ⏳ | — |
-| `Set direction` button on card → calls `POST /api/zones` | A | ⏳ | — |
-
-**Go/No-Go:** Open Mini App with real Telegram account → see real contacts as player cards with AI badges.
+| Folder rename (long press); role filter chips | A | ⏳ | — |
+| Search across names, companies, topics, notes | A | ⏳ | — |
+| T-10 nudge from the bot | A | ⏳ | — |
+| Telegram haptics + theme variables | A | ⏳ | — |
+| Loading / empty / error states | A | ⏳ | — |
+| Seed data (6 people, 2 folders, 1 locked Same Card) | A | ⏳ | — |
 
 ---
 
-## M4 — Integration + Voice *(both — sync point)*
-> Golden path working. G2 capture → Telegram card within 10 seconds.
+## M4 — Proof (28 Nov)
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Temple tap → mic open on G2 (`audioControl` wired) | M | ⏳ | — |
-| PCM audio streamed to backend in 2s chunks | M | ⏳ | — |
-| Live entity snippets displayed in G2 Building card | M | ⏳ | — |
-| Nod gesture → saves person + memory → assigned to zone | M | ⏳ | — |
-| New person appears in today's Telegram folder (≤10s) | A+M | ⏳ | — |
-| **Golden path test: G2 capture → Telegram card** | A+M | ⏳ | — |
-
-**Golden path:**
-> G2 → face empty zone → simulate voice ("Hi I'm Ryan from LayerZero") → snippets build live → nod  
-> Telegram → open app → today's folder → Ryan's card: Protocol · LayerZero · v3
-
-**Go/No-Go:** Golden path works without manual intervention.
+| Unit tests: time parser, organiser branch, undo, no destructive calls | M | ⏳ | — |
+| Unit tests: wearer-only filter, receipt hard delete, Same Card lock rules | M + A | ⏳ | — |
+| SDK page-limit validation + app.json lint | M | ⏳ | — |
+| Intent eval (50) · extraction eval (30) · latency (30 runs) | M | ⏳ | — |
+| No-keys demo mode (seeded calendar + people) | M | ⏳ | — |
+| `.ehpk` packaged (`evenhub pack app.json dist -o recall.ehpk --sdk-ver 0.0.16`) | M | ⏳ | — |
+| Scripted simulator recording via automation port + `even-sim-recorder` | M | ⏳ | — |
 
 ---
 
-## M5 — Polish *(both)*
+## M5 — Polish + stretch (28 Nov, only if M1–M4 are green)
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Loading skeletons (folder grid, card grid) | A | ⏳ | — |
-| Empty + error states throughout Mini App | A | ⏳ | — |
-| G2 card truncation for long names/topics | M | ⏳ | — |
-| Search bar in Telegram Mini App | A | ⏳ | — |
-| Realistic seed data in DB (4 people, 2 folders, 1 merged event) | M | ⏳ | — |
-| README with setup + run instructions | M | ⏳ | — |
-| Full demo run-through — no crashes | A+M | ⏳ | — |
+| Pit crew: `/cue` → lens card → ✓ (for the live Demo Day pitch) | A + M | ⏳ | — |
+| Folder merge (logic, no animation) | A | ⏳ | — |
+| Nod/shake as alternative confirm (labelled replayed IMU) | M | ⏳ | — |
+| "Met ✓" on TON testnet (opt-in, hash only) | A | ⏳ | — |
 
 ---
 
-## M6 — Submission *(Anton leads)*
+## M6 — Submission (29 Nov)
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Demo video recorded (≤3 min) | A | ⏳ | — |
-| All code pushed, repo public | A+M | ⏳ | — |
-| DoraHacks submission (Track 01 Primary + Track 04 Secondary) | A | ⏳ | — |
+| Code freeze 15:00 IST | Both | ⏳ | — |
+| Demo video ≤ 3 min (opens on Push 15) | A | ⏳ | — |
+| README: criteria → evidence table, glasses screenshots, video transcript, setup, eval numbers, privacy, limitations, pre-23-Nov disclosure, Cue prior-art line, 5 feature requests | M | ⏳ | — |
+| Secrets check; `.env.example` only | M | ⏳ | — |
+| DoraHacks submission: Track 04 primary + Track 01 + Best Telegram | A | ⏳ | — |
+| **Submitted by 22:00 IST** (deadline 30 Nov 01:29 IST) | Both | ⏳ | — |
 
 ---
 
-## Fallback priority
+## Cut order
 
-Cut in this order — demo stays intact:
+1. **Cut first:** all M5 stretch
+2. **Cut second:** T-10 nudge, search
+3. **Cut third:** free-speech commands ("move it to tomorrow at ten") — keep Push 10/15 and "10 late"
+4. **Cut fourth:** Same Card on the second lens — keep it in the Mini App
+5. **Never cut:** real Calendar write with confirm + undo · dictated note → card · receipts with real delete · QR connect · tests + eval numbers · README evidence table
 
-1. **Cut first:** M4 voice pipeline → demo with seed data. Both surfaces still demo perfectly.
-2. **Cut second:** Merge animation → keep merge logic, skip animation.
-3. **Cut third:** Contact sync → manually seed the DB.
-4. **Never cut:** G2 spatial cards (Megh's M2) + Telegram card grid (Anton's M1). These two moments together are what no other team has.
+**Rule:** if any "never cut" item isn't real by end of 27 Nov, drop everything in M3/M5 and finish it.
+
+---
+
+## Feature requests to file with the submission
+
+1. Let plug-ins use Even AI speech-to-text
+2. IMU, location and `speakerRole` injection in the simulator automation API
+3. System-browser hand-off for OAuth from the WebView
+4. A background session for user-started tasks
+5. A system confirm sheet for third-party writes

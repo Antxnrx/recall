@@ -1,269 +1,251 @@
 # Product Requirements Document — Recall
 
-**Version:** 1.0  
-**Date:** November 25, 2026  
-**Hackathon:** Heads Up: Even Realities Hackathon (Nov 23–29, 2026)  
-**Author:** Anton Raj Singh
+**Version:** 2.0
+**Date:** November 26, 2026
+**Hackathon:** Heads Up: Even Realities Hackathon (Nov 23–29, 2026)
+**Authors:** Anton Raj Singh, Megh Vyas
 
 ---
 
 ## 1. Vision
 
-Recall turns your Even Realities G2 into a spatial social memory layer. The people in your life exist in the space around you — face them and their context surfaces on your lens. Every conversation is captured, every person is remembered, and your entire social memory lives visually inside Telegram as a collection of player cards organized by the experiences that brought you together.
+Recall turns your Even Realities G2 into the assistant for the moments around your meetings — and turns your Telegram into a people memory that the people in it can see and trust.
 
-**One line:** You'll never forget a person, a conversation, or a connection again.
+**One line:** Know who's next, move it in a tap, follow up before you forget — and let everyone you remember see what you remember.
+
+**Design principles**
+1. **One card. One tap. Then the lens goes dark.** Never more than one card; dim after every action.
+2. **Act, don't just show.** Every loop ends in a real write: a calendar change, a receipt, a locked card, a follow-up.
+3. **Consent by construction.** Recall only hears the wearer; people join by choice; they can see, correct and delete what's stored about them.
+4. **Never destructive.** Preview every write, undo every write, never delete events.
 
 ---
 
 ## 2. Problem
 
-### 2.1 The forgetting problem
+### 2.1 The meeting-moment problem
+Back-to-back meetings mean running late, walking in unprepared, and forgetting what you promised. Fixing any of it means pulling out a phone at the worst moment — walking, mid-conversation, in transit.
 
-We meet dozens — sometimes hundreds — of people at events, conferences, and hackathons. Within 48 hours, we've forgotten the names, contexts, and conversations from 90% of those interactions. The ones we remember are only the ones we were lucky enough to follow up with immediately.
+### 2.2 The forgetting problem
+We meet dozens of people at events and meetings. Within 72 hours most of the context is gone. The promises we made ("I'll send you the deck Friday") are the first thing to go.
 
-### 2.2 The access problem
-
-Even when we do capture context (a note in Notion, a screenshot of a LinkedIn), retrieving it at the right moment is impossible. When you're standing in front of someone at a follow-up event, you're not pulling out your phone to search for their name in your notes. The context arrives too late or not at all.
-
-### 2.3 The interface problem
-
-Existing memory and contacts tools are built for desks, not for the moment of connection. They require active effort — opening an app, typing, categorizing — at exactly the wrong time (mid-conversation). The friction ensures most people simply don't use them.
+### 2.3 The trust problem
+Every "people memory" product so far stores notes about people who never agreed and can never see them — or records them outright. That's exactly why smart glasses face backlash: Meta's camera glasses face a US class action and German consumer-group action, and its face-recognition plans drew public criticism. Even Realities' CEO has called for a temporary ban on camera glasses.
 
 ### 2.4 What doesn't exist
-
 No product today:
-- Captures social context passively in the background
-- Surfaces it spatially on a wearable display at the moment it's needed
-- Organizes memories visually by the experiences that created them
-- Integrates with the messaging platform where those relationships continue (Telegram)
+- lets you move a meeting from your glasses with one tap, notify the guests, and undo;
+- captures only the wearer's own words, dropping everyone else's voice;
+- shows the people you remember exactly what you stored about them, and lets them correct or delete it;
+- gives two people the same "agreed next steps" card that both lock.
 
 ---
 
-## 3. Solution Overview
+## 3. Solution overview
 
-Recall is a two-surface product sharing one knowledge graph.
+### Surface 1: G2 Even Hub app (the moment layer)
+- Next-meeting card and attendee player cards
+- Running late: Push 10 / Push 15 / Send "10 late" → confirm → Calendar update → 5-second undo
+- Hold-to-talk notes, wearer's voice only → card update + promises
+- Same Card on the lens: you owe / they owe → tap to lock
 
-### Surface 1: G2 Even Hub app (the capture + display layer)
-
-The app runs in the background as you go about your day. When you face someone, the G2 IMU detects your head direction and surfaces their player card on the monochrome display. If they're in your Telegram, the card shows their history with you. If they're new, Recall starts building their card live from ambient audio. When the conversation ends, you nod to save.
-
-### Surface 2: Telegram Mini App (the memory vault)
-
-A visual web app accessible from inside Telegram. Every person you've met is a player card — name, role badge, topics, Recall-captured snippets. Cards live inside memory folders: one folder per day, auto-named by date. When you attend a two-day event, you merge the folders and rename them. `1/12/2026` + `2/12/2026` becomes `ETHIndia 2026`. People who appeared on both days have their profiles unified.
-
----
-
-## 4. User Personas
-
-### 4.1 The Event Builder
-**Who:** Web3 developer attending hackathons, conferences, side events 3–5× per month  
-**Pain:** Meets 40–80 people per event, can barely remember half of them 72 hours later  
-**Moment:** Standing at a networking mixer, recognizes someone from a previous event but can't place them  
-**How Recall helps:** Faces them → card surfaces → "ETHGlobal, Nov 2026, building zkVM, follow up on audit"
-
-### 4.2 The Investor / Judge
-**Who:** VC partner or hackathon judge reviewing 20–50 pitches in a day  
-**Pain:** Every team blurs into the next by the final round; notes are scattered  
-**Moment:** A founder follows up 3 weeks later and they can't connect the face to the pitch  
-**How Recall helps:** Each founder is a card; the memory folder for the event holds every interaction; the conversation is timestamped and searchable
-
-### 4.3 The Serial Networker
-**Who:** Community builder, BD person, founder — relationships are their business  
-**Pain:** Maintains hundreds of weak ties; needs to remember context fast when someone resurfaces  
-**Moment:** Old contact slides into Telegram DMs — no memory of who they are or what they discussed  
-**How Recall helps:** Telegram Mini App — open their card before replying, full context instant
+### Surface 2: Telegram bot + Mini App (the people layer)
+- Pairing and Google sign-in hub
+- QR connect (consent)
+- Ask-to-Remember receipts with Approve / Edit / Delete
+- Same Card for the other person; follow-up drafts for both
+- The vault: player cards in folders by day or event, search, rename
+- T-10 nudge to open Recall before a meeting
 
 ---
 
-## 5. Feature Requirements
+## 4. Personas
 
-### 5.1 G2 Even Hub App
+### 4.1 The back-to-back founder (primary)
+**Who:** Founder at a conference week (e.g. Daos Week, Dubai), 8–12 meetings a day.
+**Pain:** Always late; forgets who's who and what was promised.
+**Moment:** Leaving a meeting that overran; next one in 3 minutes, 10 minutes' walk.
+**How Recall helps:** Glance → Push 15 → guests notified. Swipe → "Sarah · LayerZero · you owe: audit report".
 
-#### F-G2-01: IMU Direction Tracking
-- App reads gyroscope yaw via `imuControl(true, 'slow')`
-- On first launch: user calibrates by looking straight ahead and double-tapping temple → sets 0° baseline
-- Head rotation mapped to direction zones (6–8 zones of 45–60° each)
-- Dead zone of ±10° between zones prevents card flickering
-- Recalibration available via long press on temple
+### 4.2 The investor / judge
+**Who:** VC partner or judge meeting 20–50 founders in a day.
+**Pain:** Founders blur together; follow-ups slip; running over cascades.
+**How Recall helps:** Dictate 10 seconds after each pitch; the founder gets a receipt and confirms; both lock next steps; follow-ups go out.
 
-#### F-G2-02: Player Card Display
-- When head enters a zone with an assigned contact, their card surfaces within 150ms
-- Card layout (42-col × ~8-line monochrome):
-  ```
-  ╔══════════════════════╗
-  ║  NAME SURNAME        ║
-  ║  @telegram_handle    ║
-  ║  ────────────────    ║
-  ║  ROLE BADGE · LVL N  ║
-  ║  topic · topic · +1  ║
-  ║  ────────────────    ║
-  ║  "last memory snip"  ║
-  ╚══════════════════════╝
-  ```
-- Card auto-dismisses when head leaves the zone
-- Smooth fade in/out transition (~150ms)
-
-#### F-G2-03: Voice Interaction
-- Double temple tap → opens mic
-- Audio streamed to backend → Whisper STT → response displayed on card
-- Supported voice actions: "Who is this?", "What did we talk about?", "Reply to their last message"
-- Temple tap to end → mic closes
-
-#### F-G2-04: Manual Recall Capture
-- Double tap on temple (when no card is active) → "capturing..." indicator
-- Records 60 seconds of ambient audio
-- Backend: Whisper STT → Claude extracts entity, topics, commitments
-- Surfaces: "Saved to [Name]" or "New person created" confirmation
-- Nod to confirm, shake to discard
-
-#### F-G2-05: New Person Card (live build)
-- When facing a direction with no assigned contact and ambient audio is detected
-- Display shows building indicator with live snippets as they're extracted:
-  ```
-  ╔══════════════════════╗
-  ║  ● BUILDING...       ║
-  ║  ────────────────    ║
-  ║  "LayerZero team"    ║
-  ║  "ships in March"    ║
-  ║                      ║
-  ║  nod to save         ║
-  ╚══════════════════════╝
-  ```
-- Nod → creates new person card → assigned to that direction zone
-
-#### F-G2-06: Zone Assignment
-- Contacts assigned to direction zones manually from Telegram Mini App
-- Or auto-assigned: when a new person is saved via Recall, they're associated with the direction zone they were captured in
-- Up to 8 active zones simultaneously
+### 4.3 The person being remembered
+**Who:** Anyone who meets a Recall user.
+**Pain:** Wondering what's being noted about them — especially by someone wearing glasses.
+**How Recall helps:** They chose to connect by scanning a QR; they see every note about them; they can fix or delete it.
 
 ---
 
-### 5.2 Telegram Mini App
+## 5. Feature requirements
 
-#### F-TG-01: Bot Entry Point
-- `/start` → opens Mini App or sends welcome with launch button
-- `/recall` → opens memory vault
-- Telegram contact sync: on first launch, bot requests permission to access mutual contacts
+Priority: **P0** must be real for submission · **P1** the differentiators · **P2** polish · **S** stretch.
 
-#### F-TG-02: Home Screen — Memory Folders
-- Grid layout of folder cards (2-column)
-- Each folder card shows:
-  - Event name (or date if unnamed)
-  - Date range
-  - People count
-  - Stacked avatar thumbnails (max 4 visible + overflow count)
-- Folders sorted by most recent first
-- Folders auto-created daily by backend when new memories are captured
+### 5.1 Accounts and pairing
 
-#### F-TG-03: Folder View — Player Card Grid
-- Grid of player cards for everyone in that folder (2–3 column)
-- Each card shows: avatar, name, role badge, 1-line topic summary
-- Tap → opens full card detail (bottom sheet)
-- Filter by role badge (Builder, Trader, Creator, Investor, Protocol)
+#### F-01 (P0): Pair glasses ↔ Telegram
+- First launch: the lens shows a 6-character code and "Send it to @recallg2_bot".
+- User sends `/pair CODE` to the bot → glasses device linked to the Telegram account.
+- **Acceptance:** under 60 s; the lens switches to idle automatically (polling).
 
-#### F-TG-04: Player Card Detail
-- Full profile bottom sheet (slides up)
-- Sections:
-  - **Header:** avatar, name, Telegram username, mutual groups count
-  - **Role badge + level:** Builder · Lv 6 (level based on interaction depth)
-  - **Topics:** top 3, generated by Claude from message history + Recall captures
-  - **Stats:** message count, avg response time, shared groups
-  - **Recall memories:** timeline of captured snippets, most recent first
-  - **Telegram history:** last 3 messages from your DM or shared groups
-- Action buttons: Open Telegram DM · Set direction (assign to G2 zone) · Edit
+#### F-02 (P0): Connect Google Calendar
+- After pairing, the bot replies with a **Connect Google Calendar** button that opens OAuth in the system browser (Google blocks sign-in inside the Even WebView).
+- Scopes: `calendar.events`, `gmail.compose`. Tokens encrypted server-side only.
+- **Acceptance:** no token or API key in the G2 bundle.
 
-#### F-TG-05: Folder Rename
-- Long press on folder → rename
-- Text input → save → folder name updated everywhere
+### 5.2 Running late (P0)
 
-#### F-TG-06: Folder Merge
-- Long press on folder → "Select for merge"
-- Select one or more other folders → "Merge"
-- Rename prompt appears
-- Merge behavior:
-  - New merged folder created with given name
-  - Date range = earliest start to latest end
-  - People appearing in multiple source folders: profiles unified (memories combined, stats summed)
-  - Source folders deleted after merge
-- Merge animation: folder cards slide toward each other and collapse
+#### F-10: Next-meeting card
+- Next event within 60 min: title, minutes left, attendee count; countdown updates in place (no flicker).
+- Quiet when nothing is coming up.
 
-#### F-TG-07: Contact Sync
-- On first open: sync Telegram contacts who also use the bot
-- For each mutual contact: fetch last 50 messages from DMs → Claude generates role + topics
-- Background re-sync every 24h
-- Manual sync button in settings
+#### F-11: Smart defaults
+- Tap → **Push 10 → 15:10 · Push 15 → 15:15 · Send "10 late"**.
 
-#### F-TG-08: Search
-- Search bar across all cards (name, username, topics, memory snippets)
-- Instant filter as user types
+#### F-12: Free speech (P1)
+- Long press: "move it to tomorrow at ten" / "tell them I'm twenty late" → Groq → Claude strict JSON → deterministic time parser.
+- Ambiguous → clarification card, never a silent guess.
+
+#### F-13: Confirm
+- Every write shows a confirm card. Tap confirms; double tap cancels.
+
+#### F-14: Organiser-aware
+- Organiser: `events.patch` + `sendUpdates=all`.
+- Not organiser: a note to the organiser (Gmail, or Telegram if they're connected). Event untouched.
+
+#### F-15: Undo
+- `MOVED → 15:15 · guests notified · UNDO (5)`; tap within 5 s → reverse patch.
+
+#### F-16: Never destructive
+- No event deletion, declining or attendee changes anywhere in the code.
+
+### 5.3 Attendee cards (P0)
+
+#### F-20: Player cards for the next meeting
+- Swipe down from the next-meeting card through attendees: name, company/role badge, "met at", last note, open promises ("you owe: audit report", "they owe: intro to Raj").
+- Matched from the vault by email or Telegram handle; unknown attendees show "No notes yet".
+
+### 5.4 Only-hears-you notes (P0)
+
+#### F-30: Hold to dictate
+- Long press on a card or the idle screen → mic on (`audioControl`) → release → stop. Cap 15 s.
+
+#### F-31: Wearer-only filter
+- On hardware, drop every audio frame whose `speakerRole` is `other` **or `unknown`** before it is sent (fails closed). In the simulator (where role is `unknown`), hold-to-talk is the boundary and a clearly labelled dev toggle simulates roles.
+
+#### F-32: Extraction
+- Groq Whisper → Claude extracts `{ person, company, role_badge, topics[], commitments: [{ who: "me"|"them", what, due? }] }`.
+- Confirm card on the lens: tap save, double tap discard.
+- Raw audio never stored; transcript discarded after extraction.
+
+### 5.5 Connect (P1)
+
+#### F-40: QR connect
+- Your QR (in the Mini App) opens `t.me/recallg2_bot?start=<code>`.
+- When someone taps **Start**, they have chosen to connect. The bot reads their name, @username, photo and bio, creates their card in your vault (and yours in theirs, if they're a Recall user), and files it in today's folder.
+
+### 5.6 Ask-to-Remember receipts (P1 — headline)
+
+#### F-50: Receipt on save
+- When a note about a connected person is saved, the bot sends them: "Megh saved a note about you: *LayerZero PM · ships in March · Megh owes you the audit report (Fri)*" with **Approve · Edit · Delete**.
+- People who never connected get no receipt and can only exist as calendar names (no notes stored beyond the meeting title) — Recall never stores notes about people who can't see them (configurable for the demo, default on).
+
+#### F-51: Edit and delete
+- **Edit** opens the Mini App on that note; their correction replaces the text and the owner sees "edited by Sarah".
+- **Delete** removes the note for real (hard delete, no shadow copy); the owner's card shows "removed at Sarah's request".
+
+#### F-52: Status on the lens
+- Card notes show ✓ approved · ✎ edited · ○ pending.
+
+### 5.7 Same Card (P1 — headline)
+
+#### F-60: Shared next steps
+- After a meeting with a connected person, Recall proposes one shared card from both sides' captured commitments: **You owe** / **They owe**.
+- Shown on your lens and in their Telegram (Mini App view, or their lens if they wear G2).
+
+#### F-61: Lock
+- Each side taps **Lock**. When both have locked: the card is frozen, and Claude drafts a follow-up for each person, delivered to their own Telegram with a **Share** button so they send it as themselves.
+
+#### F-62: Reminders
+- Locked items with due dates get a Telegram reminder to the owner of the item.
+
+### 5.8 Vault (P2)
+
+#### F-70: Folders
+- Auto-created by day; long press to rename ("ETHIndia 2026"). Merge is stretch.
+
+#### F-71: Player cards
+- Grid of cards; filter by role badge (Builder · Trader · Creator · Investor · Protocol · Other).
+
+#### F-72: Card detail
+- Bottom sheet: profile, where you met, notes timeline with consent status, open promises, "Open in Telegram".
+
+#### F-73: Search
+- Instant search across names, companies, topics, notes.
+
+### 5.9 Nudges (P2)
+
+#### F-80: T-10 nudge
+- Ten minutes before a meeting the bot sends "Design review in 10 min · open Recall" (may mirror to the lens as an Even notification; best-effort).
+
+### 5.10 Stretch (S)
+- **Pit crew:** a teammate sends cue cards to your lens via the bot during a meeting or pitch; tap to acknowledge; sender sees ✓.
+- **"Met ✓" on TON testnet:** opt-in, hash-only mutual record created when both sides confirm a connection; chain logic in the Mini App/backend only.
+- **Folder merge** with unified profiles.
+- **Wrap-up on glasses off:** `isWearing` → wrap-up card next time the app opens.
+- **Nod / shake** as an alternative to tap / double tap (never the only path).
 
 ---
 
-### 5.3 Backend Services
+## 6. User stories
 
-#### F-BE-01: Voice Processing Pipeline
-- Accepts raw PCM audio from G2 app
-- Whisper STT → transcript
-- Claude extracts: person name, company, role, topics, action items, meeting context
-- Creates or updates person record in knowledge graph
-- Returns structured card data to G2 app
-
-#### F-BE-02: Role Classification
-- Claude prompt: given Telegram bio, group memberships, message history → assign one of: Builder, Trader, Creator, Investor, Protocol, Other
-- Run on contact sync and updated when new memories are added
-
-#### F-BE-03: Knowledge Graph API
-- REST API consumed by both G2 app and Telegram Mini App
-- Full CRUD for people, memories, folders
-- Merge endpoint handles deduplication logic
-
----
-
-## 6. User Stories
-
-| ID | As a... | I want to... | So that... |
+| ID | As a… | I want to… | So that… |
 |---|---|---|---|
-| US-01 | event attendee | face someone and see their context | I can pick up the conversation without awkward "remind me who you are" |
-| US-02 | event attendee | have new people's context built live as I talk to them | I don't have to do anything to capture it |
-| US-03 | event attendee | nod to save a new person at the end of a conversation | the capture is intentional and private |
-| US-04 | Telegram user | see everyone I met today as player cards | I have a visual record that's easy to browse |
-| US-05 | Telegram user | merge two days of ETHIndia into one folder | my memory is organized by experience, not just date |
-| US-06 | Telegram user | tap a card and see the full context | before replying to a message I remember exactly who they are |
-| US-07 | G2 user | calibrate which direction each person is in | the right card surfaces when I face them |
-| US-08 | Telegram user | search across all my cards | I can find someone fast even if I don't remember when I met them |
+| US-01 | founder walking between meetings | push my next meeting 15 min with one tap | nobody waits and I don't touch my phone |
+| US-02 | attendee, not organiser | tell the organiser I'm late in one tap | I'm polite without moving their event |
+| US-03 | anyone who mis-tapped | undo in 5 seconds | a wrong tap is harmless |
+| US-04 | meeting-goer | see who I'm about to meet and what I owe them | I walk in prepared |
+| US-05 | meeting-goer | dictate a note that captures only my voice | I never record someone without consent |
+| US-06 | person being remembered | see and correct what's saved about me | I can trust people who use Recall |
+| US-07 | both people in a meeting | lock the same next-steps card | we leave with the same commitments |
+| US-08 | event attendee | connect by scanning a QR | I choose who remembers me |
+| US-09 | Telegram user | browse everyone I met by event | my network is organised by experience |
+| US-10 | judge | run Recall with no keys | I can verify it works |
 
 ---
 
-## 7. Non-Functional Requirements
+## 7. Non-functional requirements
 
-- **Latency:** Card should surface within 150ms of entering a direction zone
-- **Voice processing:** STT + entity extraction should complete in under 5 seconds
-- **Offline:** G2 app should show cached cards when offline; Telegram Mini App degrades gracefully
-- **Privacy:** No ambient audio stored raw — only the extracted structured data. Users own their data.
-- **Security:** No secrets in client apps. All API calls routed through backend.
-- **Display:** All text must render legibly at 576×288 monochrome green. Max 42 columns per line.
-
----
-
-## 8. Out of Scope (v1)
-
-- Always-on ambient audio (continuous background capture)
-- Camera-based facial recognition or identification
-- Shared/team memory folders
-- Native iOS or Android app
-- Push notifications from G2 when someone you know is nearby
-- Real-time GPS-based presence detection
+- **Latency:** tap → confirm < 300 ms; confirm → Calendar updated < 2 s median; voice release → proposed card < 4 s median; receipt delivered < 5 s after save.
+- **Display:** 576×288 monochrome; list items ≤ 63 bytes; pages ≤ ~400 chars; brightness 0–4 hierarchy; no box-drawing frames (font isn't monospaced).
+- **Privacy:** wearer-only audio on hardware; no raw audio or transcripts stored; consent status on every note; hard deletes; no voiceprints.
+- **Security:** no secrets in clients; Telegram `initData` HMAC on every Mini App call; device tokens hashed; Google tokens encrypted.
+- **Reliability:** idempotent write endpoints keyed by action ID; no half-done writes.
+- **Store-readiness:** root double tap → system exit; works with phone locked; alive after 2 min idle; every permission used.
 
 ---
 
-## 9. Success Metrics
+## 8. Out of scope (v1)
 
-**Hackathon:**
-- Reach finals (top 10 of 54 submissions)
-- Win Track 01 (Messaging & News) or Best Telegram Integration ($1,000)
-- Judge quote: "nobody else used the IMU"
+- Camera, face recognition, any identification of people from sensors
+- Recording or transcribing anyone but the wearer
+- Reading Telegram contacts or DMs (user-account APIs)
+- Background execution / background geofencing
+- Deleting or creating calendar events; changing attendees
+- Payments (roadmap only)
 
-**Product (post-hackathon):**
-- 80% of users open the Telegram Mini App within 24h of a new capture
-- Users accurately recall context for 90%+ of people in their vault
-- Average folder merge happens within 48h of a multi-day event
+---
+
+## 9. Success metrics
+
+**Hackathon**
+- Finalist (top 10 of ~71); target Track 04 1st or the Grand Prize; eligible for Best Telegram
+- README evidence: intent accuracy (50 utterances), extraction accuracy, latency medians, "0 events deleted", receipts delivered/acted on in the demo
+
+**Product (post-hackathon)**
+- Published on Even Hub (productivity) in December
+- ≥ 40% of receipts acted on (approve/edit) — trust signal
+- ≥ 3 writes per active user per week
+- Undo rate < 2%

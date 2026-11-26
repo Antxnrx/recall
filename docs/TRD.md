@@ -1,304 +1,245 @@
 # Technical Requirements Document — Recall
 
-**Version:** 1.0  
-**Date:** November 25, 2026  
-**Hackathon:** Heads Up: Even Realities Hackathon (Nov 23–29, 2026)  
-**Author:** Anton Raj Singh
+**Version:** 2.0
+**Date:** November 26, 2026
+**Hackathon:** Heads Up: Even Realities Hackathon (Nov 23–29, 2026)
+**Authors:** Anton Raj Singh, Megh Vyas
 
 ---
 
-## 1. System Architecture
+## 1. System architecture
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    CLIENT SURFACES                       │
-├──────────────────────┬──────────────────────────────────┤
-│    G2 Even Hub App   │      Telegram Mini App            │
-│    (HTML/CSS/JS)     │      (React + Tailwind)           │
-│                      │                                   │
-│  - IMU yaw tracking  │  - Player card grid               │
-│  - Card display      │  - Memory folder view             │
-│  - Voice capture     │  - Folder merge UI                │
-│  - PCM audio stream  │  - Contact sync                   │
-└──────────┬───────────┴────────────────┬─────────────────┘
-           │                            │
-           │         REST API           │
-           └────────────┬───────────────┘
-                        │
-           ┌────────────▼───────────────┐
-           │         BACKEND            │
-           │   (Hono / Cloudflare       │
-           │    Workers or Vercel)      │
-           │                            │
-           │  - Knowledge Graph API     │
-           │  - Voice pipeline          │
-           │  - Telegram Bot            │
-           │  - Claude integration      │
-           │  - Whisper STT             │
-           └────────────┬───────────────┘
-                        │
-           ┌────────────▼───────────────┐
-           │        DATABASE            │
-           │   Supabase (Postgres)      │
-           │                            │
-           │  - people                  │
-           │  - memories                │
-           │  - folders                 │
-           │  - folder_people           │
-           └────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│                         CLIENT SURFACES                           │
+├───────────────────────────┬──────────────────────────────────────┤
+│  G2 Even Hub app          │  Telegram                             │
+│  (Vite + TS + SDK 0.0.16) │  Bot (grammY) + Mini App (React)      │
+│                           │                                      │
+│  - Next-meeting card      │  - /pair, Google connect button       │
+│  - Attendee player cards  │  - QR connect (/start <code>)         │
+│  - Running late + undo    │  - Ask-to-Remember receipts           │
+│  - Hold-to-talk (wearer   │  - Same Card (other side)             │
+│    voice only)            │  - Follow-up drafts, T-10 nudges      │
+│  - Same Card + Lock       │  - Vault: folders, cards, search      │
+└─────────────┬─────────────┴───────────────────┬──────────────────┘
+              │ HTTPS + CORS (whitelisted)       │ initData HMAC / webhook
+              └───────────────┬──────────────────┘
+                              │
+              ┌───────────────▼────────────────┐
+              │  BACKEND  (Hono on Node 22)     │
+              │  - Pairing + device tokens      │
+              │  - Google OAuth + Calendar/Gmail│
+              │  - Actions + reverse patches    │
+              │  - Voice: PCM → WAV → Groq      │
+              │  - Claude: intent / extraction /│
+              │    drafts (strict JSON)         │
+              │  - Receipts + Same Card engine  │
+              │  - Bot webhook (grammY)         │
+              └───────────────┬────────────────┘
+                              │
+              ┌───────────────▼────────────────┐
+              │  Supabase (Postgres)            │
+              └────────────────────────────────┘
 ```
+
+**Why a backend in the middle:** the Even WebView can only call origins whitelisted in `app.json`, and they must answer CORS. API keys and Google tokens must never ship in the `.ehpk` (it's extractable). Google sign-in cannot run inside an embedded WebView. A Telegram bot can only message users who have started it.
 
 ---
 
-## 2. Tech Stack
+## 2. Tech stack
 
 | Layer | Technology | Reason |
 |---|---|---|
-| G2 app | Vanilla HTML/CSS/JS | Even Hub requirement — no bundler in WebView |
-| Telegram Mini App | React + Vite + Tailwind | Fast scaffold, design system ease |
-| Backend | Hono on Cloudflare Workers | Edge-native, low latency, free tier generous |
-| Database | Supabase (Postgres) | In Anton's existing stack, free tier, real-time capable |
-| STT | Groq Whisper API | 10–30× faster than OpenAI Whisper, free during beta |
-| LLM | Claude claude-sonnet-4-6 | Entity extraction + role classification |
-| Telegram | Grammy (bot framework) | TypeScript-native, clean API |
-| Deploy | Cloudflare Workers (API) + Vercel (Telegram app) | Both have zero-config deploys |
+| G2 app | **Vite + TypeScript**, `@evenrealities/even_hub_sdk@0.0.16`, `@evenrealities/pretext` | Official templates use Vite (v1 said "no bundler" — that was wrong). pretext measures text so pages never overflow |
+| Simulator | `@evenrealities/evenhub-simulator@0.9.5` with `--automation-port` | Scripted demo recording |
+| Telegram Mini App | React + Vite + Tailwind, `@twa-dev/sdk` | Already scaffolded |
+| Bot | grammY | Already a dependency |
+| Backend | Hono on Node 22 (`@hono/node-server`), TypeScript | Already scaffolded; host on Railway/Fly/Render for a stable HTTPS origin |
+| Database | Supabase (Postgres) | Already deployed (v1 schema) |
+| STT | Groq `whisper-large-v3-turbo` | $0.04/audio hour, 216× real-time |
+| LLM | Claude (Anthropic API) | Strict JSON for intent, extraction, Same Card, drafts |
+| Time parsing | `chrono-node` | Deterministic times under the LLM |
+| Google | `googleapis` (Calendar v3, Gmail v1) | Official client |
+| Tests | Vitest, `@maticsh/testing` | Unit tests, SDK page-limit validation, app.json lint |
 
 ---
 
-## 3. G2 Even Hub App
+## 3. G2 Even Hub app
 
 ### 3.1 App structure
 
 ```
 g2-app/
-├── index.html          # entry point
-├── app.json            # Even Hub config (whitelisted domains)
-├── src/
-│   ├── main.js         # app bootstrap
-│   ├── imu.js          # IMU tracking + zone detection
-│   ├── card.js         # card render + display logic
-│   ├── voice.js        # audio capture + stream to backend
-│   └── api.js          # backend REST client
-└── styles/
-    └── card.css        # monochrome card styles
+├── app.json
+├── index.html
+├── vite.config.ts
+├── public/icon.png               # 24×24 greyscale
+└── src/
+    ├── main.ts                   # await waitForEvenAppBridge() before anything
+    ├── bridge.ts                 # wrapper with timeouts
+    ├── state.ts                  # page state machine
+    ├── pages/
+    │   ├── pairing.ts
+    │   ├── idle.ts
+    │   ├── next.ts               # next-meeting card
+    │   ├── attendee.ts           # player card on lens
+    │   ├── lateList.ts
+    │   ├── confirm.ts
+    │   ├── undo.ts
+    │   ├── listening.ts
+    │   ├── proposedNote.ts
+    │   ├── sameCard.ts
+    │   └── error.ts
+    ├── audio.ts                  # capture + wearer-only filter
+    ├── api.ts
+    └── text.ts                   # byte limits + pagination
 ```
 
-### 3.2 Even Hub SDK usage
+### 3.2 Even Hub SDK usage (corrected from v1)
 
-```js
-// IMU — slow pace is sufficient for yaw tracking
-EvenHub.imuControl(true, IMUInputPace.SLOW);
-EvenHub.on('imu', (data) => handleImuData(data));
+| Need | Correct call (SDK 0.0.16) |
+|---|---|
+| Bootstrap | `const bridge = await waitForEvenAppBridge()` |
+| First page | `bridge.createStartUpPageContainer(new CreateStartUpPageContainer({...}))` — once |
+| Change page | `bridge.rebuildPageContainer({...})` — re-send `menuObject` each time |
+| Live text (countdowns) | `bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID, containerName, content }))` — no flicker; IDs must match |
+| Input | `bridge.onEvenHubEvent(e => …)` → `e.listEvent`, `e.textEvent`, `e.sysEvent`, `e.audioEvent` |
+| Gestures | `OsEventTypeList.CLICK_EVENT=0` (may arrive as `undefined`), `SCROLL_TOP_EVENT=1`, `SCROLL_BOTTOM_EVENT=2`, `DOUBLE_CLICK_EVENT=3`, `LONG_PRESS_EVENT=9`, `LONG_PRESS_RELEASE_EVENT=10` |
+| Mic | `bridge.audioControl(true, AudioInputSource.Glasses)` → `e.audioEvent.audioPcm` (PCM 16 kHz s16le mono), `.speakerRole` (`self`/`other`/`unknown`), `.direction` (raw int16 or null) |
+| Lifecycle | `FOREGROUND_ENTER_EVENT=4` re-arm; `FOREGROUND_EXIT_EVENT=5` stop |
+| Device | `bridge.getDeviceInfo()` → `isWearing`, `batteryLevel` |
+| Storage | `bridge.setLocalStorage` / `getLocalStorage` |
+| Exit | `bridge.shutDownPageContainer(1)` on root double tap |
 
-// Mic — glasses mic preferred, falls back to phone
-EvenHub.audioControl(true, AudioInputSource.GLASSES_MIC);
-EvenHub.on('audioData', (pcmChunk) => streamAudio(pcmChunk));
+**Not in the SDK (v1 assumed them):** `EvenHub.on('imu')`, `IMUInputPace.SLOW`, `{ gyroscope }`, background execution, a monospaced font, fades/animations, an `"imu"` permission. (IMU exists as `bridge.imuControl(true, ImuReportPace.P500)` → `sysEvent.imuData.{x,y,z}` with undocumented units; the simulator always returns null.)
 
-// Display — render HTML to G2 lens
-EvenHub.setContent(renderCard(person));
+**Display rules:** max 4 image + 8 other containers; exactly one `isEventCapture: 1`; text ~1,000 bytes on create/rebuild and 2,000 on upgrade; list items ≤ 63 bytes, ≤ 20 items; one fixed non-monospaced font; no emoji; brightness 0–4 (avoid 0).
+
+### 3.3 Page state machine
+
+```
+PAIRING ──paired──► IDLE ──event ≤60 min──► NEXT
+NEXT ──tap──► LATE_LIST ──tap option──► CONFIRM ──tap──► UNDO(5s) ──► NEXT
+NEXT ──swipe down──► ATTENDEE[i] ──swipe──► ATTENDEE[i+1]
+NEXT/ATTENDEE/IDLE ──long press──► LISTENING ──release──► PROPOSED_NOTE
+PROPOSED_NOTE ──tap──► SAVED (receipt sent) ──► SAME_CARD (if connected) ──tap──► LOCKED
+any ──double tap──► back / cancel ; root double tap ──► system exit
 ```
 
-### 3.3 IMU yaw tracking
+### 3.4 Screen specs (576×288)
 
-```js
-// Calibration
-let baseline = 0;
-function calibrate() {
-  baseline = currentYaw;  // set on double-tap during setup
-}
+```
+NEXT · 8 min                          brightness 4
+Design review · 3 people              brightness 3
+tap: late   ↓ people   hold: note     brightness 1
+```
 
-// Accumulate yaw from gyroscope deltas
-let currentYaw = 0;
-function handleImuData({ gyroscope }) {
-  currentYaw += gyroscope.z * DELTA_T;  // integrate yaw
-  currentYaw = normalizeAngle(currentYaw);
-  updateActiveZone(currentYaw - baseline);
-}
+```
+SARAH K · LayerZero · PM
+Met: Daos Week · 30 Nov
+Last: ships in March  ✓
+You owe: audit report (Fri)
+↓ next   hold: add note
+```
 
-// Zone detection
-const ZONE_WIDTH = 60;   // degrees (6 zones)
-const DEAD_ZONE = 10;    // degrees to prevent flicker
+```
+RUNNING LATE?
+▶ Push 10   → 15:10
+  Push 15   → 15:15
+  Send "10 late"
+```
 
-function updateActiveZone(relativeYaw) {
-  const zone = Math.floor((relativeYaw + 180) / ZONE_WIDTH) % 6;
-  if (zone !== activeZone && Math.abs(relativeYaw - zoneCenter(zone)) > DEAD_ZONE) {
-    activeZone = zone;
-    onZoneChange(zone);
+```
+MOVED → 15:15 · guests notified
+UNDO (5)                              ← textContainerUpgrade 5…1
+```
+
+```
+SAVE ABOUT SARAH?
+ships in March · wants audit
+You owe: audit report (Fri)
+tap save · double-tap discard
+```
+
+```
+SAME CARD · Sarah
+You owe: audit report · Fri
+They owe: intro to Raj
+tap: lock   (Sarah: locked ✓)
+```
+
+### 3.5 Voice capture and the wearer-only filter
+
+```ts
+bridge.onEvenHubEvent((e) => {
+  const a = e.audioEvent;
+  if (!a || !capturing) return;
+  // Fail closed: keep only frames the Even app classifies as the wearer.
+  if (a.source === AudioInputSource.Glasses && a.speakerRole !== AudioSpeakerRole.Self) {
+    if (!DEV_SIMULATE_ROLES) return;      // simulator reports Unknown → dev toggle, labelled in UI
   }
-}
+  buffer.push(a.audioPcm);
+});
 ```
 
-**Gyroscope drift mitigation:**
-- Drift accumulates over time — gyroscopes are noisy
-- Mitigation: accelerometer-based correction (gravity vector gives absolute pitch/roll, constrains yaw drift)
-- For hackathon: recalibration gesture (long press) resets baseline; acceptable UX
+- `speakerRole` is "the App audio algorithm result, not a firmware identity assertion" — accuracy unknown, so it is a privacy filter that fails closed, not a security guarantee. Hold-to-talk remains the primary boundary.
+- On release: concatenate, cap at 15 s, POST to `/api/voice` (binary). Backend wraps as WAV (16 kHz, 16-bit, mono) for Groq.
 
-### 3.4 Card display
-
-The G2 display is 576×288, monochrome green. The WebView renders HTML which is composited to the lens.
-
-```js
-function renderCard(person) {
-  if (!person) return renderIdle();
-  return `
-    <div class="card">
-      <div class="card-header">
-        <span class="name">${person.name}</span>
-        <span class="handle">@${person.telegram_username || '—'}</span>
-      </div>
-      <div class="divider"></div>
-      <div class="card-meta">
-        <span class="role">${person.role_badge}</span>
-        <span class="level">· Lv ${person.level}</span>
-      </div>
-      <div class="topics">${person.topics.slice(0,3).join(' · ')}</div>
-      <div class="divider"></div>
-      <div class="memory">"${person.latest_memory}"</div>
-    </div>
-  `;
-}
-```
-
-**Display constraints:**
-- Max 42 characters per line (established by existing G2 apps)
-- Font: monospace, minimum 14px equivalent
-- No images (bandwidth + monochrome rendering not worth it in v1)
-- Transitions: CSS opacity fade, 150ms
-
-### 3.5 Voice capture and streaming
-
-```js
-// PCM audio arrives as Int16Array chunks at 16kHz
-let audioBuffer = [];
-
-function streamAudio(chunk) {
-  audioBuffer.push(...chunk);
-  // Flush every 2 seconds to backend
-  if (audioBuffer.length >= 32000) {  // 2s at 16kHz
-    flushAudio();
-  }
-}
-
-async function flushAudio() {
-  const chunk = audioBuffer.splice(0, 32000);
-  const response = await api.post('/voice/chunk', {
-    audio: Array.from(chunk),
-    session_id: currentSession,
-    zone: activeZone
-  });
-  if (response.entity) updateCardLive(response.entity);
-}
-```
-
-### 3.6 app.json (Even Hub config)
+### 3.6 app.json
 
 ```json
 {
+  "package_id": "app.recall.glasses",
+  "edition": "202601",
   "name": "Recall",
-  "version": "1.0.0",
-  "permissions": ["imu", "microphone"],
-  "allowedDomains": [
-    "recall-api.workers.dev",
-    "api.groq.com"
-  ]
+  "version": "0.2.0",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    { "name": "network", "desc": "Talks to the Recall server to read and update your calendar and people notes.", "whitelist": ["https://api.recall.example"] },
+    { "name": "g2-microphone", "desc": "Hears your voice only while you hold the touchpad. Other voices are discarded." }
+  ],
+  "supported_languages": ["en"]
 }
 ```
+(Replace the placeholder origin with the deployed backend.)
 
 ---
 
-## 4. Telegram Mini App
+## 4. Telegram bot and Mini App
 
-### 4.1 App structure
+### 4.1 Bot commands and flows (grammY)
 
-```
-telegram-app/
-├── index.html
-├── package.json
-├── vite.config.ts
-└── src/
-    ├── main.tsx             # entry, Telegram.WebApp init
-    ├── App.tsx              # router
-    ├── pages/
-    │   ├── Home.tsx         # folder grid
-    │   ├── Folder.tsx       # card grid within a folder
-    │   └── Card.tsx         # full card detail (bottom sheet)
-    ├── components/
-    │   ├── FolderCard.tsx
-    │   ├── PlayerCard.tsx
-    │   ├── MergeFlow.tsx
-    │   └── CardDetail.tsx
-    ├── hooks/
-    │   ├── useFolders.ts
-    │   └── usePeople.ts
-    └── lib/
-        ├── api.ts           # backend client
-        └── telegram.ts      # Telegram.WebApp wrapper
-```
+| Trigger | Behaviour |
+|---|---|
+| `/start` | Welcome + **Open Recall** (Mini App) button |
+| `/start <connectCode>` | QR connect: link the scanner to the code owner (consent), create/refresh both cards, file in today's folder |
+| `/pair <CODE>` | Link a G2 device; reply with **Connect Google Calendar** (URL button → OAuth in browser) |
+| Receipt message | "Megh saved a note about you: …" + inline **Approve · Edit · Delete** |
+| Same Card message | "Next steps with Megh" + **Lock** (or open in Mini App) |
+| Follow-up delivery | Claude draft + **Share** (`switch_inline_query`) so the user sends it as themselves |
+| T-10 nudge | "Design review in 10 min · open Recall" |
+| Pit crew (stretch) | `/cue <text>` from a linked teammate → card on the wearer's lens; ✓ edited in when acknowledged |
 
-### 4.2 Telegram Mini App SDK integration
+Constraints: bots can only message users who started them; bots can't see other bots' messages; no access to users' contacts or DMs.
 
-```ts
-import WebApp from '@twa-dev/sdk';
-
-// Init on mount
-WebApp.ready();
-WebApp.expand();  // full-screen
-
-// Theme — always dark, matches Telegram
-document.documentElement.style.setProperty(
-  '--tg-theme-bg-color', WebApp.themeParams.bg_color
-);
-
-// Main button for confirm actions (merge, rename)
-WebApp.MainButton.setText('Merge & Rename');
-WebApp.MainButton.onClick(() => handleMergeConfirm());
-WebApp.MainButton.show();
-
-// Haptic feedback
-WebApp.HapticFeedback.impactOccurred('medium');  // on card tap
-WebApp.HapticFeedback.notificationOccurred('success');  // on merge complete
-```
-
-### 4.3 Merge flow state machine
+### 4.2 Mini App
 
 ```
-IDLE
- │
- ├─ long press folder ──► SELECTING
- │                           │
- │                    select more folders
- │                           │
- │                    tap "Merge" ──► NAMING
- │                                      │
- │                              enter name + confirm
- │                                      │
- │                                   MERGING (async)
- │                                      │
- │                               ──► IDLE (merged folder shown)
+telegram-app/src/
+├── lib/api.ts            # initData on every request
+├── pages/
+│   ├── Home.tsx          # folders grid
+│   ├── Folder.tsx        # player cards grid + role filter
+│   ├── Person.tsx        # bottom sheet: profile, notes w/ consent status, promises
+│   ├── MyQR.tsx          # your connect QR
+│   ├── Receipt.tsx       # what someone saved about me: approve / edit / delete
+│   └── SameCard.tsx      # shared next steps: lock
+└── components/PlayerCard.tsx, FolderCard.tsx, RoleBadge.tsx
 ```
 
-### 4.4 Player card visual spec
-
-Role badge color system (CSS accent, monochrome base):
-
-| Role | Accent color | Icon |
-|---|---|---|
-| Builder | `#3B82F6` (blue) | ⬡ |
-| Trader | `#10B981` (green) | ◈ |
-| Creator | `#F59E0B` (amber) | ◇ |
-| Investor | `#8B5CF6` (purple) | ◆ |
-| Protocol | `#EC4899` (pink) | ⬢ |
-| Other | `#6B7280` (gray) | ○ |
-
-Level calculation:
-```ts
-function calculateLevel(person: Person): number {
-  const msgScore = Math.min(person.message_count / 20, 5);
-  const memoryScore = Math.min(person.memory_count * 0.5, 3);
-  const groupScore = Math.min(person.mutual_groups * 0.5, 2);
-  return Math.ceil(msgScore + memoryScore + groupScore);  // 1–10
-}
-```
+`@twa-dev/sdk`: `WebApp.ready()`, `expand()`, theme variables, `MainButton` for Lock / Save, `HapticFeedback` on taps.
 
 ---
 
@@ -306,295 +247,228 @@ function calculateLevel(person: Person): number {
 
 ### 5.1 API routes
 
-```
-POST   /api/auth/telegram        Validate Telegram initData
-GET    /api/people               List all contacts (paginated)
-GET    /api/people/:id           Get person with memories
-POST   /api/people               Create person
-PATCH  /api/people/:id           Update person
-GET    /api/folders              List all folders
-POST   /api/folders              Create folder
-PATCH  /api/folders/:id          Rename folder
-POST   /api/folders/merge        Merge folders
-DELETE /api/folders/:id          Delete folder
-GET    /api/folders/:id/people   List people in folder
-POST   /api/voice/chunk          Receive PCM chunk, return live entity
-POST   /api/voice/finalize       Finalize session, save full memory
-POST   /api/telegram/sync        Trigger contact sync for user
-GET    /api/health               Health check
-```
+| Method | Route | Owner | Purpose |
+|---|---|---|---|
+| GET | `/api/health` | M | Health |
+| POST | `/api/pair/start` | M | Device → `{ code, deviceToken }` |
+| GET | `/api/pair/status` | M | Device polls until paired |
+| GET | `/oauth/google/start` · `/oauth/google/callback` | M | Browser OAuth |
+| GET | `/api/next` | M | Next event + attendee cards (pre-formatted ≤63-byte lines) |
+| POST | `/api/late` `{ eventId, option }` | M | Pending action + confirm text |
+| POST | `/api/actions/:id/confirm` · `/undo` | M | Execute / reverse |
+| POST | `/api/voice` (PCM) | M | STT → intent or note extraction |
+| POST | `/api/notes/confirm` | M | Save note → triggers receipt |
+| GET/POST | `/api/same-card/:meetingId` · `/lock` | M | Shared card state + lock |
+| POST | `/api/telegram/webhook` | A | grammY bot |
+| GET | `/api/people` · `/api/people/:id` | A | Vault |
+| GET/PATCH | `/api/folders` · `/api/folders/:id` | A | Folders, rename |
+| GET/POST | `/api/receipts/:id` · `/approve` · `/edit` · `/delete` | A | Consent actions |
+| GET | `/api/me/qr` | A | Connect code + QR |
+
+Device calls: `Authorization: Bearer <deviceToken>`. Mini App calls: Telegram `initData` validated by HMAC.
 
 ### 5.2 Voice pipeline
 
-```
-PCM chunks (Int16Array, 16kHz)
-        │
-        ▼
-  Buffer until 10s or end-of-session
-        │
-        ▼
-  Groq Whisper API  ──►  transcript
-        │
-        ▼
-  Claude claude-sonnet-4-6
-  prompt: entity extraction
-        │
-        ▼
-  Structured output:
-  {
-    name: string | null,
-    company: string | null,
-    role: string | null,
-    topics: string[],
-    commitments: string[],  // "follow up on X"
-    context: string         // 1-sentence summary
-  }
-        │
-        ▼
-  Upsert person in DB
-  Create memory record
-  Return to G2 app
-```
-
-**Claude entity extraction prompt:**
-```
-You are a social memory assistant. Given this conversation transcript, extract:
-1. Any person's name mentioned (other than the user)
-2. Their company or organization
-3. Their role/profession
-4. The main topics discussed (max 3, 2-3 words each)
-5. Any commitments or follow-ups mentioned ("I'll send you...", "Let's connect on...")
-6. A one-sentence summary of what was discussed
-
-Return JSON only. If you cannot determine a field, return null.
-Transcript: {transcript}
-```
-
-### 5.3 Role classification prompt
-
-```
-Given this person's Telegram profile and conversation patterns, assign exactly one role:
-- Builder: developers, engineers, hackers, founders building products
-- Trader: crypto traders, DeFi users, market participants
-- Creator: designers, artists, content creators, marketers
-- Investor: VCs, angels, fund managers, scouts
-- Protocol: core contributors to protocols/DAOs, researchers
-- Other: doesn't fit the above
-
-Bio: {bio}
-Group memberships: {groups}
-Message sample (last 10 messages): {messages}
-
-Return JSON: { "role": "Builder", "confidence": 0.85, "reasoning": "..." }
-```
-
-### 5.4 Database schema
-
-```sql
--- People (contacts in the knowledge graph)
-CREATE TABLE people (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id     UUID NOT NULL,              -- Recall user who owns this contact
-  name        TEXT NOT NULL,
-  telegram_id BIGINT,
-  telegram_username TEXT,
-  role_badge  TEXT DEFAULT 'Other',
-  topics      TEXT[] DEFAULT '{}',
-  level       INTEGER DEFAULT 1,
-  message_count INTEGER DEFAULT 0,
-  mutual_groups TEXT[] DEFAULT '{}',
-  avatar_url  TEXT,
-  created_at  TIMESTAMPTZ DEFAULT now(),
-  updated_at  TIMESTAMPTZ DEFAULT now()
-);
-
--- Memories (Recall-captured snippets)
-CREATE TABLE memories (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  person_id   UUID REFERENCES people(id) ON DELETE CASCADE,
-  folder_id   UUID REFERENCES folders(id) ON DELETE SET NULL,
-  content     TEXT NOT NULL,              -- the captured snippet
-  source      TEXT NOT NULL,              -- 'voice' | 'telegram' | 'manual'
-  raw_transcript TEXT,                    -- full Whisper transcript
-  captured_at TIMESTAMPTZ DEFAULT now()
-);
-
--- Memory folders (grouped by day/event)
-CREATE TABLE folders (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id     UUID NOT NULL,
-  name        TEXT NOT NULL,              -- "1/12/2026" or "ETHIndia 2026"
-  date_start  DATE NOT NULL,
-  date_end    DATE NOT NULL,
-  created_at  TIMESTAMPTZ DEFAULT now(),
-  updated_at  TIMESTAMPTZ DEFAULT now()
-);
-
--- Many-to-many: folders ↔ people
-CREATE TABLE folder_people (
-  folder_id   UUID REFERENCES folders(id) ON DELETE CASCADE,
-  person_id   UUID REFERENCES people(id) ON DELETE CASCADE,
-  PRIMARY KEY (folder_id, person_id)
-);
-
--- G2 zone assignments (which contact is in which direction)
-CREATE TABLE zone_assignments (
-  user_id     UUID NOT NULL,
-  zone_index  INTEGER NOT NULL,           -- 0–7
-  person_id   UUID REFERENCES people(id) ON DELETE CASCADE,
-  PRIMARY KEY (user_id, zone_index)
-);
-```
-
-### 5.5 Folder merge algorithm
-
-```ts
-async function mergeFolders(folderIds: string[], newName: string, userId: string) {
-  const folders = await db.query(
-    'SELECT * FROM folders WHERE id = ANY($1) AND user_id = $2',
-    [folderIds, userId]
-  );
-
-  // Create merged folder with combined date range
-  const dateStart = min(folders.map(f => f.date_start));
-  const dateEnd = max(folders.map(f => f.date_end));
-  const merged = await db.query(
-    'INSERT INTO folders (user_id, name, date_start, date_end) VALUES ($1, $2, $3, $4) RETURNING id',
-    [userId, newName, dateStart, dateEnd]
-  );
-
-  // Get all unique people across source folders
-  const people = await db.query(
-    'SELECT DISTINCT person_id FROM folder_people WHERE folder_id = ANY($1)',
-    [folderIds]
-  );
-
-  // Associate all people with merged folder
-  for (const { person_id } of people.rows) {
-    await db.query(
-      'INSERT INTO folder_people (folder_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-      [merged.rows[0].id, person_id]
-    );
-  }
-
-  // Reassign memories to merged folder
-  await db.query(
-    'UPDATE memories SET folder_id = $1 WHERE folder_id = ANY($2)',
-    [merged.rows[0].id, folderIds]
-  );
-
-  // Delete source folders
-  await db.query('DELETE FROM folders WHERE id = ANY($1)', [folderIds]);
-
-  return merged.rows[0];
+1. `/api/voice` receives PCM → WAV → Groq Whisper → transcript (memory only).
+2. Claude classifies: **command** (late/move/clarify) or **note**.
+3. Command → intent JSON `{ intent, minutes, target_time_text, confidence }` → `chrono-node` resolves time → pending action.
+4. Note → extraction JSON:
+```json
+{
+  "person_hint": "Sarah",
+  "company": "LayerZero",
+  "role_badge": "Protocol",
+  "topics": ["ships in March"],
+  "commitments": [{ "who": "me", "what": "send audit report", "due_text": "Friday" }]
 }
 ```
+5. Person resolved against the current meeting's attendees and the vault; ambiguous → clarify card.
+6. Transcript discarded after extraction.
+
+### 5.3 Receipts engine
+- On `notes/confirm`: if the person is connected (has started the bot), create `receipts` row and send the Telegram message.
+- Approve → status `approved`. Edit → Mini App form; new text replaces old, status `edited`. Delete → hard delete of the note, status `deleted`, owner sees "removed at their request".
+- If not connected: note is kept only as meeting-scoped context (title + your promises), never as a profile note — default policy, switchable for demo.
+
+### 5.4 Same Card engine
+- After a meeting ends (or on demand), merge both sides' commitments for that meeting into one card (Claude dedupes and phrases; deterministic owner tags).
+- `same_cards.status`: `proposed` → `locked_by_a` / `locked_by_b` → `locked`.
+- On `locked`: Claude drafts a follow-up per person → bot delivers with Share; due dates → reminders.
+
+### 5.5 Database schema (v2)
+
+The v1 schema (`people`, `memories`, `folders`, `folder_people`, `zone_assignments`) is already deployed. Migration `002_recall_v2.sql`:
+
+```sql
+-- Users and devices
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  telegram_id bigint unique not null,
+  telegram_username text,
+  display_name text,
+  google_email text,
+  google_tokens_enc bytea,
+  tz text default 'UTC',
+  connect_code text unique,
+  created_at timestamptz default now()
+);
+
+create table if not exists devices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade,
+  device_token_hash text unique not null,
+  pairing_code text,
+  pairing_expires_at timestamptz,
+  paired_at timestamptz
+);
+
+-- People: v1 columns kept; add consent + linkage
+alter table people add column if not exists email text;
+alter table people add column if not exists company text;
+alter table people add column if not exists linked_user_id uuid references users(id);
+alter table people add column if not exists connected_via text default 'calendar'; -- 'qr' | 'calendar' | 'voice'
+alter table people add column if not exists connected_at timestamptz;
+
+-- Memories: no raw transcripts; consent status
+alter table memories drop column if exists raw_transcript;
+alter table memories add column if not exists consent_status text default 'pending'; -- pending|approved|edited|private
+alter table memories add column if not exists edited_by_subject boolean default false;
+
+-- Commitments (you owe / they owe)
+create table if not exists commitments (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid references users(id) on delete cascade,
+  person_id uuid references people(id) on delete cascade,
+  meeting_event_id text,
+  who text not null check (who in ('me','them')),
+  what text not null,
+  due_at timestamptz,
+  status text default 'open' check (status in ('open','done','dropped')),
+  created_at timestamptz default now()
+);
+
+-- Receipts (Ask-to-Remember)
+create table if not exists receipts (
+  id uuid primary key default gen_random_uuid(),
+  memory_id uuid references memories(id) on delete set null,
+  owner_user_id uuid references users(id) on delete cascade,
+  subject_user_id uuid references users(id) on delete cascade,
+  status text not null default 'sent' check (status in ('sent','approved','edited','deleted')),
+  sent_at timestamptz default now(),
+  acted_at timestamptz
+);
+
+-- Same Card
+create table if not exists same_cards (
+  id uuid primary key default gen_random_uuid(),
+  meeting_event_id text,
+  user_a uuid references users(id) on delete cascade,
+  user_b uuid references users(id) on delete cascade,
+  items jsonb not null,                -- [{who:'a'|'b', what, due_at}]
+  locked_a_at timestamptz,
+  locked_b_at timestamptz,
+  status text default 'proposed' check (status in ('proposed','locked'))
+);
+
+-- Actions (calendar writes + undo)
+create table if not exists actions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete cascade,
+  type text not null check (type in ('push','late_note','move_to')),
+  event_id text not null,
+  payload jsonb not null,
+  reverse_payload jsonb,
+  status text not null default 'pending' check (status in ('pending','done','undone','failed','expired')),
+  created_at timestamptz default now(),
+  executed_at timestamptz,
+  undone_at timestamptz
+);
+
+-- v1 IMU zones are no longer used
+drop table if exists zone_assignments;
+```
+
+### 5.6 Google integration
+
+| Operation | Call |
+|---|---|
+| Next event | `events.list` (primary, now → +60 min, `singleEvents`, `orderBy=startTime`), skip all-day/declined |
+| Push | `events.patch` start/end, `sendUpdates=all` — only if `organizer.self` |
+| Late note | Gmail `drafts.create` → send on confirm (or Telegram if the organiser is connected) |
+| Undo | `events.patch` with stored original start/end |
+
+OAuth app in Testing mode for the hackathon (refresh tokens ~7 days). Scopes: `calendar.events`, `gmail.compose`.
 
 ---
 
-## 6. Telegram Bot
+## 6. Testing and evaluation
 
-### 6.1 Contact sync flow
-
-```
-User starts bot (/start)
-        │
-        ▼
-Bot sends Mini App launch button
-        │
-        ▼
-User opens Mini App
-        │
-        ▼
-Telegram.WebApp.initData validated on backend
-        │
-        ▼
-Backend fetches user's Telegram contacts via Bot API
-(mutual contacts only — contacts who have also started the bot)
-        │
-        ▼
-For each contact:
-  - Fetch last 50 messages from mutual groups
-  - Send to Claude for role + topic classification
-  - Create person record in DB
-  - Create today's folder (if not exists), add person
-        │
-        ▼
-Mini App receives populated card grid
-```
-
-### 6.2 Bot commands
-
-```
-/start      → welcome message + Mini App button
-/recall     → open memory vault (Mini App button)
-/today      → text summary of today's folder (fallback if Mini App unavailable)
-/find <name> → search for a person across all memories
-```
+| Test | Proves |
+|---|---|
+| Time parser (30 phrases) | Deterministic times |
+| Organiser branch | Never patches someone else's event |
+| Undo | Exact restore |
+| No destructive calls | No `events.delete` / attendee edits |
+| Wearer-only filter | Frames with `other`/`unknown` never reach `/api/voice` (unit test with fixtures) |
+| Receipt delete | Hard delete: row gone, no copies |
+| Same Card lock | Follow-ups only after both locks |
+| SDK page limits + app.json lint (`@maticsh/testing`) | Store-review readiness |
+| **Intent eval (50 utterances)** | Accuracy % |
+| **Extraction eval (30 notes)** | Field accuracy, commitment owner accuracy |
+| **Latency (30 runs)** | Medians for tap→confirm, confirm→Calendar, voice→card, save→receipt |
 
 ---
 
-## 7. Build Timeline (Solo, 4.5 days)
+## 7. Build timeline (IST)
 
-### Day 1 — Nov 25 (today): Foundation
-- [ ] Backend scaffold (Hono + Supabase schema + migrations)
-- [ ] Telegram Bot setup + Mini App scaffold (React + Vite)
-- [ ] Player card component (visual design)
-- [ ] Home screen folder grid
-
-### Day 2 — Nov 26: Telegram Mini App core
-- [ ] Contact sync (Telegram Bot API → DB)
-- [ ] Role classification pipeline (Claude)
-- [ ] Folder view (card grid)
-- [ ] Card detail bottom sheet
-- [ ] Folder rename
-
-### Day 3 — Nov 27: G2 app
-- [ ] Even Hub app scaffold
-- [ ] IMU yaw tracking + zone detection
-- [ ] Card display layer
-- [ ] Temple tap → mic → voice capture
-- [ ] Connect G2 app to backend (fetch cards by zone)
-
-### Day 4 — Nov 28: Voice pipeline + merge
-- [ ] Groq Whisper integration
-- [ ] Claude entity extraction
-- [ ] Voice → person create/update flow
-- [ ] Folder merge UI + backend
-- [ ] E2E test: G2 capture → Telegram Mini App shows new memory
-
-### Day 5 — Nov 29: Polish + submission
-- [ ] Demo video (3 min max)
-- [ ] README setup instructions
-- [ ] Edge cases + error states
-- [ ] Submit before 23:59
+| Day | Megh (G2 + pipeline) | Anton (Telegram) | Exit criterion |
+|---|---|---|---|
+| **26 Nov** | Backend deploy; pairing; Google OAuth; `/next`; `/late` + confirm + undo; G2 pages on fixtures | Bot `/start`, `/pair`, QR connect; Mini App skeleton (Home, Folder, Person); migration 002 | **Push 15 moves a real event; a QR scan creates a card** |
+| **27 Nov** | Voice → Groq → intent/extraction; wearer-only filter; attendee cards; proposed note; Same Card endpoint + lens view | Receipts (approve/edit/delete); Same Card view + Lock; follow-up delivery with Share | **Dictated note → card → receipt → edit; both lock → follow-ups delivered** |
+| **28 Nov** | Tests, evals, latency; `.ehpk`; no-keys demo mode; scripted recording | Vault polish (search, rename, role filter); T-10 nudge; seed data; stretch only if all green | Repeatable recorded run; numbers in README |
+| **29 Nov** | Freeze 15:00 · video · README evidence pack · **submit by 22:00** | | Submitted |
 
 ---
 
-## 8. Environment Variables
+## 8. Environment variables
 
 ```
 # Backend
-ANTHROPIC_API_KEY=
-GROQ_API_KEY=
+PORT=3000
+PUBLIC_BASE_URL=
 SUPABASE_URL=
 SUPABASE_SERVICE_KEY=
 TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
 JWT_SECRET=
+TOKEN_ENC_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=
+ANTHROPIC_API_KEY=
+GROQ_API_KEY=
+DEMO_MODE=false
 
 # Telegram Mini App (Vite)
 VITE_API_URL=
-VITE_BOT_USERNAME=
+VITE_BOT_USERNAME=recallg2_bot
+
+# G2 app (Vite)
+VITE_API_BASE=
+VITE_DEV_SIMULATE_ROLES=false
 ```
 
 ---
 
-## 9. Key Technical Risks
+## 9. Key technical risks
 
 | Risk | Likelihood | Mitigation |
 |---|---|---|
-| IMU gyroscope drift over time | High | Recalibration gesture (long press); acceptable for demo |
-| Groq Whisper latency >5s | Low | Groq is 10–30× faster than OpenAI; fall back to cached cards if STT is slow |
-| Telegram contact sync limited | Medium | Only mutual contacts (both users started bot); demo with pre-seeded test contacts |
-| Even Hub WebView audio gaps | Medium | Re-enable `audioControl` on foreground event per SDK docs |
-| Cloudflare Worker cold start | Low | Workers warm in <50ms globally |
+| Google OAuth + pairing eats day 1 | Medium | Start first; Cloud project + test users today |
+| Whitelist/CORS works locally, fails on device | Medium | Deploy backend day 1; test against real origin |
+| `speakerRole` is `unknown` in the simulator | Certain | Hold-to-talk boundary + labelled dev toggle; claim the filter honestly |
+| Receipts need the other person to have started the bot | Certain | QR connect is the consent step; demo with a second Telegram account |
+| Claude mis-assigns who owes what | Medium | Deterministic owner tags from speaker (wearer = "me"); confirm card; eval |
+| Same Card needs two users | Certain | Two simulator windows, or Mini App as the second view |
+| Testing-mode Google tokens expire (~7 days) | Certain | Re-pair before recording |
+| Scope creep | High | Cut order in MILESTONES; nothing stretch before P0–P1 are real |

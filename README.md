@@ -1,21 +1,42 @@
 # Recall
 
-Spatial social memory for Even Realities G2 + Telegram.
+**The people memory people agree to.** A camera-free assistant for Even Realities G2 + Telegram that handles the moments around your meetings.
 
-> Face someone. Their context surfaces. Walk away and never forget them again.
+> Know who's next. Move it in a tap. Follow up before you forget.
+> *One card. One tap. Then the lens goes dark.*
 
-Built for the **Heads Up: Even Realities Hackathon** by TVM Ventures & Daos Hub  
-Nov 23–29, 2026 · $10,000 prize pool · online
+Built for the **Heads Up: Even Realities Hackathon** by TVM Ventures & Daos Hub
+Nov 23–29, 2026 · $10,000 prize pool · online · Demo Day 3 Dec, Dubai (remote allowed)
 
 ---
 
 ## What it is
 
-Recall is a two-surface product:
+Recall is a two-surface product sharing one people graph.
 
-**On your G2 glasses** — an ambient social memory layer. The IMU tracks where you're facing. Face someone and their player card surfaces on the lens — built from your Telegram history with them and anything Recall has captured from your past conversations. For someone new, Recall builds their card live from ambient audio as you talk. Nod to save.
+**On your G2 glasses** — the moment layer.
+- **Before a meeting:** the next meeting and its people, as player cards: who they are, your last note, what you owe them.
+- **Running late:** tap **Push 10 · Push 15 · Send "10 late"**. Google Calendar moves the event and notifies guests, with a **5-second undo**. Not the organiser? Recall messages the organiser instead.
+- **After a meeting:** hold the temple and say ten seconds about the person. **Recall only hears you** — frames the glasses tag as someone else's voice are dropped. Claude turns it into a card update and captures your promises.
 
-**On Telegram** — a visual memory vault. Everyone you've met lives as a player card. Cards are grouped into memory folders by day, auto-created by Recall. When an event spans multiple days, merge those folders and rename them: `1/12/2026` + `2/12/2026` → `ETHIndia 2026`. People who appeared on both days have their conversations unified into one card.
+**On Telegram** — the people layer.
+- **Connect at events:** people scan your Recall QR and start the bot. That's their consent; their card is created from their Telegram profile.
+- **Ask-to-Remember receipts:** when you save a note about someone, they get a Telegram message showing exactly what you stored, with **Approve · Edit · Delete**. Delete really deletes.
+- **Same Card:** after you meet, both of you see one shared "agreed next steps" card (you owe / they owe). Both tap **Lock**, and a drafted follow-up lands in each person's Telegram.
+- **The vault (Mini App):** everyone you've met as player cards, grouped into folders by day or event, searchable.
+
+No camera. No hidden notes. Raw audio never stored. Events never deleted.
+
+---
+
+## Why
+
+- **The judges score "read and write" first — and nobody writes.** All 15+ calendar apps in the Even Hub store and both calendar entries in this hackathon are read-only. Recall moves the meeting.
+- **Consent-first people memory doesn't exist anywhere** we looked: personal CRMs (Clay, Dex, Folk, Monica, Covve), AI wearables (Limitless, Bee, Omi, Plaud), the 891 Even Hub apps, or the ~71 submissions.
+- **It's Even's philosophy as a product:** camera-free, quiet, "the default has to be collect nothing".
+- **It's TVM's thesis as a product:** Telegram is structural — identity, receipts, follow-ups and the Mini App. No other submission ships a Mini App.
+
+Full analysis in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ---
 
@@ -23,9 +44,9 @@ Recall is a two-surface product:
 
 | Track | Integration |
 |---|---|
-| **01 · Messaging & News (Primary)** | Telegram Bot + Mini App as the memory vault |
-| **04 · AI Assistants & Work (Secondary)** | Claude for entity extraction + role classification |
-| **Special: Best Telegram Integration** | $1,000 — dual eligible |
+| **04 · AI Assistants & Work (primary)** | Google Calendar (write with undo), Claude (intent, extraction, drafts), Groq Whisper |
+| **01 · Messaging & News (secondary)** | Telegram bot + Mini App as the people vault, consent receipts and follow-ups |
+| **Special: Best Telegram Integration** | $1,000 — eligible |
 
 ---
 
@@ -33,24 +54,46 @@ Recall is a two-surface product:
 
 | Document | Contents |
 |---|---|
-| [PRD](docs/PRD.md) | Product vision, features, user stories, success metrics |
-| [TRD](docs/TRD.md) | Architecture, data models, API contracts, build timeline |
-| [BRD](docs/BRD.md) | Business case, competitive landscape, differentiation, prize strategy |
+| [PRD](docs/PRD.md) | Vision, problem, personas, every feature with acceptance criteria, user stories, NFRs, scope, metrics |
+| [TRD](docs/TRD.md) | Architecture, stack, G2 app + SDK usage, screens, Telegram bot + Mini App, backend API, voice pipeline, Google integration, schema + migration from v1, tests, env, risks |
+| [BRD](docs/BRD.md) | Opportunity, problem, positioning, differentiators, hackathon strategy, judging alignment, stakeholder view, moat, business model, roadmap |
+| [MILESTONES](docs/MILESTONES.md) | Living tracker: owners, go/no-go gates, day-by-day plan, cut order |
+| [RESEARCH](docs/RESEARCH.md) | Hackathon, Even Realities, G2, Even Hub SDK, competition, market, platforms, prior art for every feature, grants, past winners, scorecards, sources |
 
 ---
 
-## Key differentiators
+## Scorecard (internal estimate)
 
-- Only submission using G2's IMU for spatial social context
-- Only submission combining wearable display + Telegram social graph
-- Player card format — visual memory, not text notes
-- Folder merge — group memories by experience, not just date
-- No camera. No facial recognition. Ethically positioned.
+| Criterion | Weight | Score | Why |
+|---|---|---|---|
+| Usefulness on G2 | 30% | 5 | Meetings are a daily moment for Even's buyers (professionals 30–50, a third executives) |
+| Read and write | 25% | 5 | Three real writes — calendar move, receipt actions, Same Card lock + follow-up — each one tap, previewed, undoable |
+| Technical execution | 20% | 4 | If P0–P1 are real, tested and measured |
+| UX for display and voice | 15% | 4 | One card, quiet lens, built for 576×288 |
+| Business potential and safety | 10% | 5 | Only your voice, consent receipts, no camera, never deletes |
+| **Total** | | **93 / 100** | ≈95 executed with proof · ≈59 if mocked |
+
+---
+
+## What changed from v1 (25 Nov) and why
+
+| v1 idea | v2 decision | Why |
+|---|---|---|
+| IMU head-direction zones ("face someone, their card surfaces") | **Cut** — cards follow the calendar and voice instead | Gyro yaw drifts with no correction, people move, and the simulator returns no IMU data |
+| Telegram contact sync + last 50 DMs | **Cut** — people join by scanning your QR | The Bot API can't read contacts or DMs; user-account (MTProto) access risks bans |
+| Build cards live from ambient audio of the other person | **Replaced** by "only hears you" + consent receipts | Recording bystanders is what Even's CEO campaigns against; Even already ships Conversate |
+| App runs in the background | **Cut** | Even Hub apps are foreground-only |
+| Merge animation | **Stretch** (merge logic later) | Time |
+| Track 01 primary | **Track 04 primary + 01 + Best Telegram** | Track 04 has ~10 entries vs 31 in Messaging, and calendar writes are its brief |
+| **Kept:** Telegram bot + Mini App vault, player cards, role badges, folders by event, Hono + Supabase + Groq + Claude, Anton/Megh workstream split | | |
 
 ---
 
 ## Submission requirements
 
-- GitHub repo: this repo
-- Demo video: ≤3 min, running in simulator or on G2
-- Track: 01 (Primary) + 04 (Secondary)
+- GitHub repo: this repo (README with setup, criteria → evidence table, screenshots, video transcript)
+- Demo video ≤ 3 min (simulator), opening on a write
+- Short description: problem, who it's for, how it works, tracks
+- Up to 5 feature requests for Even; packaged `.ehpk`
+
+**Deadline: 29 Nov 23:59 Dubai = 30 Nov 01:29 IST. Submit by 22:00 IST on 29 Nov.**
