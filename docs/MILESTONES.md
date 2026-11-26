@@ -48,13 +48,13 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 ### Megh
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| `POST /api/pair/start`, `GET /api/pair/status` | M | ⏳ | — |
-| Google OAuth start/callback (browser), encrypted tokens | M | ⏳ | — |
-| `GET /api/next` (event + attendees, pre-formatted lines) | M | ⏳ | — |
-| `POST /api/late` → actions → `/confirm` → `/undo` (reverse patch) | M | ⏳ | — |
-| Organiser check (`organizer.self`) + late note path | M | ⏳ | — |
-| G2 pages on fixtures: pairing, idle, next, late list, confirm, undo countdown | M | ⏳ | — |
-| Root double tap → `shutDownPageContainer(1)` | M | ⏳ | — |
+| `POST /api/pair/start`, `GET /api/pair/status` | M | ✅ | `megh's` |
+| Google OAuth start/callback (browser), encrypted tokens | M | ✅ | `megh's` |
+| `GET /api/next` (event + attendees, pre-formatted lines) | M | ✅ | `megh's` |
+| `POST /api/late` → actions → `/confirm` → `/undo` (reverse patch) | M | ✅ | `megh's` |
+| Organiser check (`organizer.self`) + late note path | M | ✅ | `megh's` |
+| G2 pages on fixtures: pairing, idle, next, late list, confirm, undo countdown | M | ✅ | `megh's` |
+| Root double tap → `shutDownPageContainer(1)` | M | ✅ | `megh's` |
 
 ### Anton
 | Task | Owner | Status | Last commit |
@@ -74,14 +74,14 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 ### Megh
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Mic capture on long press; 15 s cap | M | ⏳ | — |
-| Wearer-only filter (`speakerRole` ≠ self → drop; dev toggle for simulator) | M | ⏳ | — |
-| `POST /api/voice`: PCM → WAV → Groq → Claude (command vs note) | M | ⏳ | — |
-| Intent + `chrono-node`; clarify card | M | ⏳ | — |
-| Note extraction (person, company, role badge, topics, commitments) | M | ⏳ | — |
-| Attendee player cards on lens (from vault) | M | ⏳ | — |
-| `/api/notes/confirm` → triggers receipt | M | ⏳ | — |
-| Same Card engine + `/lock`; lens view | M | ⏳ | — |
+| Mic capture on long press; 15 s cap | M | ✅ | `megh's` |
+| Wearer-only filter (`speakerRole` ≠ self → drop; dev toggle for simulator) | M | ✅ | `megh's` |
+| `POST /api/voice`: PCM → WAV → Groq → Claude (command vs note) | M | ✅ | `megh's` |
+| Intent + `chrono-node`; clarify card | M | ✅ | `megh's` |
+| Note extraction (person, company, role badge, topics, commitments) | M | ✅ | `megh's` |
+| Attendee player cards on lens (from vault) | M | ✅ | `megh's` |
+| `/api/notes/confirm` → triggers receipt | M | ✅ | `megh's` |
+| Same Card engine + `/lock`; lens view | M | ✅ | `megh's` |
 
 ### Anton
 | Task | Owner | Status | Last commit |
@@ -95,6 +95,17 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 **Go/No-Go:** golden path works end to end without manual steps.
 
 ---
+
+### Added in `megh's` (beyond the original M1–M4 list)
+| Task | Owner | Status | Last commit |
+|---|---|---|---|
+| Glass Status page `/s/:token` (live mic state over SSE) + "Please don't" (server-side block for that capture + 2 min) | M | ✅ | `megh's` |
+| Lens: "Sarah asked: no notes · discarded" (polls while listening) | M | ✅ | `megh's` |
+| Consent ledger: per-user SHA-256 hash chain, append-only trigger in SQL, `GET /api/ledger` with verification | M | ✅ | `megh's` |
+| Same Card counterpart web page `/l/:token` (one-person judge path, signed link) | M | ✅ | `megh's` |
+| Conflict-aware late options + etag-protected writes + read-back | M | ✅ | `megh's` |
+| Supabase store + migration `backend/supabase/migrations/002_recall_v2.sql` | M | ✅ written, ⏳ apply | `megh's` |
+| Integration guide for the Telegram workstream (`INTEGRATION.md`) | M | ✅ | `megh's` |
 
 ## M3 — Vault + nudges (28 Nov)
 
@@ -113,13 +124,13 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Unit tests: time parser, organiser branch, undo, no destructive calls | M | ⏳ | — |
-| Unit tests: wearer-only filter, receipt hard delete, Same Card lock rules | M + A | ⏳ | — |
-| SDK page-limit validation + app.json lint | M | ⏳ | — |
-| Intent eval (50) · extraction eval (30) · latency (30 runs) | M | ⏳ | — |
-| No-keys demo mode (seeded calendar + people) | M | ⏳ | — |
-| `.ehpk` packaged (`evenhub pack app.json dist -o recall.ehpk --sdk-ver 0.0.16`) | M | ⏳ | — |
-| Scripted simulator recording via automation port + `even-sim-recorder` | M | ⏳ | — |
+| Unit tests: time parser, organiser branch, undo, no destructive calls | M | ✅ | `megh's` |
+| Unit tests: wearer-only filter, receipt hard delete, Same Card lock rules | M + A | 🔄 | wearer-only + Same Card ✅ (`megh's`); receipt delete is Anton's |
+| SDK page-limit validation + app.json lint | M | ✅ | `megh's` |
+| Intent eval (50) · extraction eval (10) · latency | M | ✅ | `megh's` (rules engine; Claude run pending a key) |
+| No-keys demo mode (seeded calendar + people) | M | ✅ | `megh's` |
+| `.ehpk` packaged (`evenhub pack app.json dist -o recall.ehpk --sdk-ver 0.0.16`) | M | ✅ | `megh's` |
+| Scripted simulator recording via automation port + `even-sim-recorder` | M | ✅ | `megh's` |
 
 ---
 

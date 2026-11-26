@@ -472,3 +472,17 @@ VITE_DEV_SIMULATE_ROLES=false
 | Same Card needs two users | Certain | Two simulator windows, or Mini App as the second view |
 | Testing-mode Google tokens expire (~7 days) | Certain | Re-pair before recording |
 | Scope creep | High | Cut order in MILESTONES; nothing stretch before P0–P1 are real |
+
+---
+
+## 10. Implementation notes (`megh's` branch)
+
+The backend and G2 app in `megh's` follow this TRD with these concrete choices; [INTEGRATION.md](../INTEGRATION.md) has setup and the integration points.
+
+- **Layout:** `backend/src/{app,deps,config,index}.ts`, `services/` (meetings, notes, glass, sameCard, pairing, googleAuth, interpreter, ledger, events), `providers/` (Google Calendar, Gmail, Groq + fakes), `store/` (in-memory + Supabase). `g2-app/src/core/` is a pure state machine + renderer; `g2-app/src/main.ts` is the only file that touches the SDK.
+- **Migration:** `backend/supabase/migrations/002_recall_v2.sql` supersedes the §5.5 sketch (adds `consent_ledger` with an append-only trigger, `undo_deadline` on actions, RLS on new tables; users keyed by `telegram_id` with a `status_token`).
+- **Routes (actual):** `/api/pair/start`, `/api/pair/status`, `/internal/pair/claim`, `/internal/users/by-telegram/:id`, `/oauth/google/start|callback`, `/api/me`, `/api/next`, `/api/late/options`, `/api/late`, `/api/actions/:id/confirm|undo`, `/api/capture`, `/api/voice`, `/api/notes/:id/confirm|discard`, `/api/same-card`, `/api/same-card/:id`, `/api/same-card/:id/lock`, `/internal/same-card/:id`, `/internal/same-card/:id/lock`, `/api/ledger`; public `/s/:token` (+ `/state`, `/stream`, `/decline`) and `/l/:token` (+ `/lock`). Demo only: `/demo/claim`.
+- **Lens layout:** three text containers (title brightness 4, body 3 with event capture, footer 1); updates only via `textContainerUpgrade`; falls back to `rebuildPageContainer` when the page already exists after a reload (create returns 1).
+- **Claude:** `claude-opus-5-5`, `output_config.effort: low`, Zod structured outputs via `client.beta.messages.parse`, server-side refusal fallback (`fallbacks: "default"`); any API error or refusal falls back to the deterministic rules engine.
+- **Late notes:** created as Gmail drafts and sent after 8 s (lens undo is 5 s), so undo deletes the draft and nothing is sent.
+

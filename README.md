@@ -25,6 +25,11 @@ Recall is a two-surface product sharing one people graph.
 - **Same Card:** after you meet, both of you see one shared "agreed next steps" card (you owe / they owe). Both tap **Lock**, and a drafted follow-up lands in each person's Telegram.
 - **The vault (Mini App):** everyone you've met as player cards, grouped into folders by day or event, searchable.
 
+**For the person across the table** — the part nobody else builds.
+- **Glass Status:** scanning your Recall QR opens a live page: "mic off" or "listening to Megh only · 0:04". No app, no account.
+- **Please don't:** one tap on that page and the wearer's lens shows "Sarah asked: no notes · discarded". The server refuses to save anything from that capture or the next 2 minutes.
+- **Consent ledger:** every capture, decline, save, calendar move and lock is appended to a tamper-evident hash chain. It never stores note content.
+
 No camera. No hidden notes. Raw audio never stored. Events never deleted.
 
 ---
@@ -39,6 +44,24 @@ No camera. No hidden notes. Raw audio never stored. Events never deleted.
 Full analysis in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ---
+
+## Built so far (`megh's` branch)
+
+The G2 app and the backend are built, tested and running end to end in Even's official simulator against a keyless demo backend. Setup, routes and integration points: **[INTEGRATION.md](INTEGRATION.md)**.
+
+| Running late | Confirm → undo | Wearer-only note | Card after the note | Someone said "please don't" |
+|---|---|---|---|---|
+| ![late](docs/screenshots/04-late.png) | ![undo](docs/screenshots/06-undo.png) | ![note](docs/screenshots/09-note.png) | ![card](docs/screenshots/13-attendee-after-note.png) | ![declined](docs/screenshots/11-declined.png) |
+
+All screens: [`docs/screenshots/`](docs/screenshots) (captured with `evenhub-simulator` 0.9.5 via its automation API).
+
+| Check | Result |
+|---|---|
+| Backend tests (`cd backend && npm test`) | **46 passing**: calendar move with etag + read-back + exact undo, late note held 8 s then sent (or cancelled), organiser branch, quote-backed commitments, Glass Status + decline blocking notes server-side, Same Card both-side lock, signed links, hash-chain tamper detection, auth / internal secret / rate limits / HTML escaping, "never deletes events" |
+| G2 tests (`cd g2-app && npm test`) | **29 passing**: every screen flow, byte limits on every screen, layout passes the SDK's own `validateEvenHubPageContainer`, wearer-only audio policy |
+| Interpreter eval (`npm run eval`) | Rules engine (no keys): 50/50 commands, 30/30 minute values, 10/10 people, commitment precision 1.00 / recall 1.00. Author-written set (not independent); Claude scores get added when `ANTHROPIC_API_KEY` is set |
+| Build | Backend `tsc` clean; G2 `tsc` + Vite clean; `evenhub pack` → `recall.ehpk` 40.8 KB (min Even app 2.2.10) |
+| Not yet verified | Real Supabase, Google, Groq, Claude (no keys here); G2 hardware |
 
 ## Tracks
 

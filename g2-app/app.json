@@ -1,0 +1,20 @@
+{
+  "package_id": "app.recall.glasses",
+  "edition": "202601",
+  "name": "Recall",
+  "version": "0.2.0",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Talks to the Recall server to read and update your calendar and people notes.",
+      "whitelist": ["https://api.recall.example"]
+    },
+    {
+      "name": "g2-microphone",
+      "desc": "Hears your own voice only while you hold the touchpad, to take notes and commands. Other voices are discarded on your phone."
+    }
+  ],
+  "supported_languages": ["en"]
+}

@@ -1,0 +1,12 @@
+[
+  { "text": "Sarah from LayerZero. They ship in March. I'll send her the audit report by Friday. She will intro me to Raj.", "attendees": ["Sarah K", "Mira T"], "person": "Sarah K", "commitments": [["me", "audit report"], ["them", "intro"]] },
+  { "text": "Raj from Daos Hub. Great chat about the event space. I'll email him the deck tomorrow.", "attendees": ["Raj P"], "person": "Raj P", "commitments": [["me", "deck"]] },
+  { "text": "Mira is building a wallet. I promised to review her pitch on Monday.", "attendees": ["Mira T"], "person": "Mira T", "commitments": [["me", "review"]] },
+  { "text": "Anton liked the demo. He will send the video by end of day. I'll book a follow up call next week.", "attendees": ["Anton R"], "person": "Anton R", "commitments": [["them", "video"], ["me", "follow up"]] },
+  { "text": "Priya from Coinbase. Interested in the API. I'll share the docs.", "attendees": ["Priya S"], "person": "Priya S", "commitments": [["me", "docs"]] },
+  { "text": "Daniel needs a revised quote. I will send the quote by Wednesday.", "attendees": ["Daniel R"], "person": "Daniel R", "commitments": [["me", "quote"]] },
+  { "text": "Lena from OKX. She'll connect me with their listings team. Nothing for me to do.", "attendees": ["Lena W"], "person": "Lena W", "commitments": [["them", "connect"]] },
+  { "text": "Good meeting with Tom. No action items.", "attendees": ["Tom B"], "person": "Tom B", "commitments": [] },
+  { "text": "Sam from Telegram. I'll introduce him to Megh's team. He'll check the Mini App.", "attendees": ["Sam T"], "person": "Sam T", "commitments": [["me", "introduce"], ["them", "check"]] },
+  { "text": "Ava wants a demo. I'm going to call her on Friday.", "attendees": ["Ava L"], "person": "Ava L", "commitments": [["me", "call"]] }
+]
