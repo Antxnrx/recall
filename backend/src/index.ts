@@ -1,4 +1,5 @@
 import { serve } from '@hono/node-server'
+import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
@@ -26,7 +27,12 @@ app.route('/api/telegram', telegram)
 app.route('/api/zones', zones)
 app.route('/api/voice', voice)
 
-const port = Number(process.env.PORT) || 3000
+// Serve built Mini App static files (produced by `cd telegram-app && npm run build`)
+app.use('/*', serveStatic({ root: './public' }))
+// SPA fallback — all unmatched routes return index.html
+app.get('/*', serveStatic({ path: './public/index.html' }))
+
+const port = Number(process.env.PORT) || 3001
 console.log(`Recall API running on http://localhost:${port}`)
 
 initBot()
