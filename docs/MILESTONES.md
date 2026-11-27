@@ -107,6 +107,13 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 | Supabase store + migration `backend/supabase/migrations/002_recall_v2.sql` | M | ✅ written, ⏳ apply | `megh's` |
 | Integration guide for the Telegram workstream (`INTEGRATION.md`) | M | ✅ | `megh's` |
 
+### Mini App static UI (from `anton/telegram`, merged)
+| Task | Owner | Status | Last commit |
+|---|---|---|---|
+| PlayerCard, FolderCard, Avatar, BottomSheet, CardDetail components | A | ✅ | `8d31f07` |
+| Home folder grid, Folder view with role chips, inline rename, merge selection + flow | A | ✅ | `8d31f07` |
+| Haptics, Telegram theme, mock-data fallback | A | ✅ | `00ab58d` |
+
 ## M3 — Vault + nudges (28 Nov)
 
 | Task | Owner | Status | Last commit |

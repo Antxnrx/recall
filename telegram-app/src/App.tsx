@@ -1,14 +1,13 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
+import FolderPage from './pages/Folder'
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        {/* M1: add Folder and Card routes here */}
-        {/* <Route path="/folder/:id" element={<Folder />} /> */}
-        {/* <Route path="/card/:id" element={<Card />} /> */}
+        <Route path="/folder/:id" element={<FolderPage />} />
       </Routes>
     </BrowserRouter>
   )
