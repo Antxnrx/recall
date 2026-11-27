@@ -1,5 +1,6 @@
 import type { Device, Store, User } from '../store/types.js'
 import { pairingCode, randomToken, sha256Hex } from './crypto.js'
+import { ensureTelegramUser, type TelegramIdentity } from './users.js'
 import type { RecallBus } from './events.js'
 import type { GoogleAuth } from './googleAuth.js'
 import type { Ledger } from './ledger.js'
@@ -10,12 +11,7 @@ export class PairingError extends Error {
   }
 }
 
-export interface TelegramIdentity {
-  id: number
-  username?: string
-  first_name?: string
-  last_name?: string
-}
+export type { TelegramIdentity }
 
 const PAIRING_TTL_MS = 10 * 60_000
 
@@ -49,11 +45,7 @@ export class Pairing {
     const device = await this.store.getDeviceByPairingCode(code.trim().toUpperCase())
     if (!device) throw new PairingError('unknown code', 'invalid_code')
     if (device.pairingExpiresAt && new Date(device.pairingExpiresAt) < this.now()) throw new PairingError('code expired', 'expired')
-    let user = await this.store.getUserByTelegramId(tg.id)
-    const displayName = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username || `user${tg.id}`
-    if (!user) {
-      user = await this.store.createUser({ telegramId: tg.id, telegramUsername: tg.username, displayName, tz: 'UTC', statusToken: randomToken(18) })
-    }
+    const { user } = await ensureTelegramUser(this.store, tg)
     await this.store.updateDevice(device.id, { userId: user.id, pairedAt: this.now().toISOString(), pairingCode: undefined, pairingExpiresAt: undefined })
     if (this.lastIssuedCode === device.pairingCode) this.lastIssuedCode = undefined
     await this.ledger.append(user.id, 'device.paired', { deviceId: device.id })

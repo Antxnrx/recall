@@ -477,7 +477,7 @@ VITE_DEV_SIMULATE_ROLES=false
 
 ## 10. Implementation notes (`megh's` branch)
 
-The backend and G2 app in `megh's` follow this TRD with these concrete choices; [INTEGRATION.md](../INTEGRATION.md) has setup and the integration points.
+The backend, bot, Mini App and G2 app follow this TRD with these concrete choices; [DEVELOPING.md](../DEVELOPING.md) has setup, deployment and the Mini App API contract.
 
 - **Layout:** `backend/src/{app,deps,config,index}.ts`, `services/` (meetings, notes, glass, sameCard, pairing, googleAuth, interpreter, ledger, events), `providers/` (Google Calendar, Gmail, Groq + fakes), `store/` (in-memory + Supabase). `g2-app/src/core/` is a pure state machine + renderer; `g2-app/src/main.ts` is the only file that touches the SDK.
 - **Migration:** `backend/supabase/migrations/002_recall_v2.sql` supersedes the §5.5 sketch (adds `consent_ledger` with an append-only trigger, `undo_deadline` on actions, RLS on new tables; users keyed by `telegram_id` with a `status_token`).

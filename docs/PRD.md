@@ -157,7 +157,7 @@ Priority: **P0** must be real for submission · **P1** the differentiators · **
 - **Delete** removes the note for real (hard delete, no shadow copy); the owner's card shows "removed at Sarah's request".
 
 #### F-52: Status on the lens
-- Card notes show ✓ approved · ✎ edited · ○ pending.
+- Card notes show ● approved · (edited) · ○ pending. (The G2 font has no ✓ or ✎ — checked in the simulator.)
 
 ### 5.7 Same Card (P1 — headline)
 

@@ -48,7 +48,7 @@ describe('HTTP API — golden path', () => {
     expect(out).toMatchObject({ kind: 'confirm', confirmText: 'Move "Design review" to 14:28?' })
   })
 
-  it('voice note → proposed lines → confirm → saved privately; ledger verifies', async () => {
+  it('voice note → proposed lines → confirm → receipt to the connected person; ledger verifies', async () => {
     const { app } = await setup()
     const auth = await pairViaApi(app)
     // The glasses report "listening" when the wearer holds the touchpad, then send the audio.
@@ -63,10 +63,14 @@ describe('HTTP API — golden path', () => {
     expect(note.lines[0]).toBe('SAVE ABOUT SARAH K?')
     expect(note.lines).toContain('You owe: send her the audit report (Fri 4 Dec)')
     const saved = await (await app.request(`/api/notes/${note.noteId}/confirm`, { method: 'POST', headers: auth })).json()
-    expect(saved).toMatchObject({ personName: 'Sarah K', receiptSent: false, resultText: 'Saved privately' })
+    // Sarah is a connected Recall user in the demo seed, so she gets the receipt first.
+    expect(saved).toMatchObject({ personName: 'Sarah K', receiptSent: true, resultText: 'Saved · Sarah gets a receipt' })
+    const outbox = await (await app.request('/demo/outbox')).json()
+    const receipt = outbox.find((m: { to: number; text: string }) => m.to === 2 && m.text.startsWith('📝 Megh saved a note about you'))
+    expect(receipt.text).toContain('Megh owes you: send her the audit report')
     const ledger = await (await app.request('/api/ledger', { headers: auth })).json()
     expect(ledger.ok).toBe(true)
-    expect(ledger.entries.map((e: { type: string }) => e.type)).toEqual(['device.paired', 'capture.started', 'capture.stopped', 'note.saved'])
+    expect(ledger.entries.map((e: { type: string }) => e.type)).toEqual(['device.paired', 'connect', 'capture.started', 'capture.stopped', 'note.saved', 'receipt.sent'])
   })
 
   it('Glass Status page + "please don\'t" → the next note is refused with 409', async () => {

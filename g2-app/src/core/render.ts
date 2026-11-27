@@ -31,7 +31,8 @@ export function render(s: State): View {
     case 'attendee': {
       const a = s.meeting.attendees[s.index]
       if (!a) return { title: 'NO ONE', body: '', footer: '2× tap: back' }
-      const status = a.lastNoteStatus === 'approved' ? ' ✓' : a.lastNoteStatus === 'edited' ? ' ✎' : a.lastNoteStatus === 'pending' ? ' ○' : ''
+      // The G2 font has ● and ○ but no ✓ or ✎ (checked in the simulator), so: ● approved, ○ waiting, words for edited.
+      const status = a.lastNoteStatus === 'approved' ? ' ●' : a.lastNoteStatus === 'edited' ? ' (edited)' : a.lastNoteStatus === 'pending' ? ' ○' : ''
       const lines = [a.lastNote ? line(`Last: ${a.lastNote}${status}`) : 'No notes yet']
       for (const w of a.youOwe.slice(0, 2)) lines.push(line(`You owe: ${w}`))
       for (const w of a.theyOwe.slice(0, 2)) lines.push(line(`They owe: ${w}`))

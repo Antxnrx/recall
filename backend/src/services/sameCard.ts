@@ -43,6 +43,7 @@ export class SameCards {
     if (!items.length) throw new SameCardError('no commitments to share yet', 'empty')
     const card = await this.store.createSameCard({ meetingEventId, userA: userA.id, personId, userB: person.linkedUserId, items, status: 'proposed' })
     await this.ledger.append(userA.id, 'samecard.proposed', { cardId: card.id, items: items.length })
+    this.bus.emit('samecard.proposed', { cardId: card.id, userA: userA.id, userB: card.userB, personId })
     return card
   }
 

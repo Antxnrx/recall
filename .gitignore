@@ -7,3 +7,4 @@ dist/
 # Build artifacts
 *.ehpk
 g2-app/dist/
+*.tsbuildinfo

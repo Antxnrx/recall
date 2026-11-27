@@ -8,6 +8,8 @@ export interface User {
   tz: string
   /** Opaque token for the public Glass Status page (QR). */
   statusToken: string
+  /** Opaque code in the user's connect link: t.me/<bot>?start=c_<code>. */
+  connectCode: string
   createdAt: string
 }
 
@@ -30,6 +32,7 @@ export interface Person {
   telegramUsername?: string
   /** Set when the person is a Recall user who connected (consent). */
   linkedUserId?: string
+  photoUrl?: string
   connectedVia: 'qr' | 'calendar' | 'voice'
   createdAt: string
 }
@@ -44,6 +47,8 @@ export interface Memory {
   content: string
   topics: string[]
   consentStatus: ConsentStatus
+  /** Set when the subject corrected the note from their receipt. */
+  editedByName?: string
   createdAt: string
 }
 
@@ -51,6 +56,8 @@ export interface Commitment {
   id: string
   ownerUserId: string
   personId?: string
+  /** The note this commitment came from (deleted with it). */
+  memoryId?: string
   eventId?: string
   who: 'me' | 'them'
   what: string
@@ -102,6 +109,26 @@ export interface SameCard {
   createdAt: string
 }
 
+export interface Folder {
+  id: string
+  ownerUserId: string
+  name: string
+  /** YYYY-MM-DD in the owner's timezone. */
+  dateStart: string
+  dateEnd: string
+  createdAt: string
+}
+
+export interface Receipt {
+  id: string
+  memoryId?: string
+  ownerUserId: string
+  subjectUserId: string
+  status: 'sent' | 'approved' | 'edited' | 'deleted'
+  sentAt: string
+  actedAt?: string
+}
+
 export interface LedgerEntry {
   userId: string
   seq: number
@@ -118,7 +145,9 @@ export interface Store {
   getUser(id: string): Promise<User | undefined>
   getUserByTelegramId(telegramId: number): Promise<User | undefined>
   getUserByStatusToken(token: string): Promise<User | undefined>
+  getUserByConnectCode(code: string): Promise<User | undefined>
   updateUser(id: string, patch: Partial<User>): Promise<User>
+  listUsers(): Promise<User[]>
   createDevice(d: Omit<Device, 'id'>): Promise<Device>
   getDeviceByTokenHash(hash: string): Promise<Device | undefined>
   getDeviceByPairingCode(code: string): Promise<Device | undefined>
@@ -128,10 +157,37 @@ export interface Store {
   createPerson(p: Omit<Person, 'id' | 'createdAt'>): Promise<Person>
   getPerson(id: string): Promise<Person | undefined>
   listPeople(ownerUserId: string): Promise<Person[]>
+  updatePerson(id: string, patch: Partial<Person>): Promise<Person>
+  /** People records (in anyone's vault) that are linked to this Recall user. */
+  listPeopleLinkedTo(linkedUserId: string): Promise<Person[]>
   createMemory(m: Omit<Memory, 'id' | 'createdAt'>): Promise<Memory>
+  getMemory(id: string): Promise<Memory | undefined>
+  updateMemory(id: string, patch: Partial<Memory>): Promise<Memory>
+  /** Hard delete. */
+  deleteMemory(id: string): Promise<void>
   listMemories(ownerUserId: string, personId: string): Promise<Memory[]>
   createCommitment(c: Omit<Commitment, 'id' | 'createdAt'>): Promise<Commitment>
+  getCommitment(id: string): Promise<Commitment | undefined>
+  updateCommitment(id: string, patch: Partial<Commitment>): Promise<Commitment>
+  deleteCommitmentsByMemory(memoryId: string): Promise<void>
+  deleteCommitment(id: string): Promise<void>
   listCommitments(ownerUserId: string, filter?: { personId?: string; eventId?: string; status?: Commitment['status'] }): Promise<Commitment[]>
+
+  // folders
+  findFolderByDate(ownerUserId: string, date: string): Promise<Folder | undefined>
+  createFolder(f: Omit<Folder, 'id' | 'createdAt'>): Promise<Folder>
+  getFolder(id: string): Promise<Folder | undefined>
+  updateFolder(id: string, patch: Partial<Folder>): Promise<Folder>
+  listFolders(ownerUserId: string): Promise<(Folder & { peopleCount: number })[]>
+  deleteFolder(id: string): Promise<void>
+  addPersonToFolder(folderId: string, personId: string): Promise<void>
+  listFolderPeople(folderId: string): Promise<Person[]>
+
+  // receipts
+  createReceipt(r: Omit<Receipt, 'id' | 'sentAt'>): Promise<Receipt>
+  getReceipt(id: string): Promise<Receipt | undefined>
+  listReceiptsByOwner(ownerUserId: string): Promise<Receipt[]>
+  updateReceipt(id: string, patch: Partial<Receipt>): Promise<Receipt>
 
   // actions
   createAction(a: Omit<Action, 'id' | 'createdAt'>): Promise<Action>
@@ -141,6 +197,7 @@ export interface Store {
   // same card
   createSameCard(s: Omit<SameCard, 'id' | 'createdAt'>): Promise<SameCard>
   getSameCard(id: string): Promise<SameCard | undefined>
+  listSameCards(userId: string): Promise<SameCard[]>
   updateSameCard(id: string, patch: Partial<SameCard>): Promise<SameCard>
 
   // ledger (append-only)

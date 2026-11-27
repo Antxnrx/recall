@@ -1,3 +1,7 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { webhookCallback, type Bot } from 'grammy'
 import { Hono, type Context } from 'hono'
 import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
@@ -10,6 +14,12 @@ import { PairingError } from './services/pairing.js'
 import { SameCardError } from './services/sameCard.js'
 import { GoogleNotConnectedError } from './services/googleAuth.js'
 import { verifyChain } from './services/ledger.js'
+import { mountMiniApp } from './routes/miniapp.js'
+import { ConnectError } from './services/connect.js'
+import { seedDemo } from './services/demoSeed.js'
+import { FakeMessenger } from './services/messenger.js'
+import { ReceiptError } from './services/receipts.js'
+import { VaultError } from './services/vault.js'
 import type { User } from './store/types.js'
 
 type Env = { Variables: { user: User } }
@@ -31,10 +41,10 @@ function rateLimit(limit: number, windowMs: number) {
   }
 }
 
-export function createApp(d: Deps) {
+export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
   const app = new Hono<Env>()
   if (process.env.NODE_ENV !== 'test') app.use('*', logger())
-  app.use('/api/*', cors({ origin: d.cfg.corsOrigins.includes('*') ? '*' : d.cfg.corsOrigins, allowHeaders: ['Authorization', 'Content-Type', 'X-Demo-Transcript'], allowMethods: ['GET', 'POST', 'OPTIONS'] }))
+  app.use('/api/*', cors({ origin: d.cfg.corsOrigins.includes('*') ? '*' : d.cfg.corsOrigins, allowHeaders: ['Authorization', 'Content-Type', 'X-Demo-Transcript', 'X-Telegram-Init-Data'], allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'] }))
   app.use('/s/*', cors({ origin: '*' }))
 
   app.onError((err, c) => {
@@ -43,6 +53,10 @@ export function createApp(d: Deps) {
     if (err instanceof PairingError) return c.json({ error: err.message, code: err.code }, err.code === 'unauthorized' ? 401 : 400)
     if (err instanceof SameCardError) return c.json({ error: err.message, code: err.code }, err.code === 'not_found' ? 404 : err.code === 'forbidden' ? 403 : 422)
     if (err instanceof GoogleNotConnectedError) return c.json({ error: err.message, code: 'google_not_connected' }, 409)
+    if (err instanceof VaultError) return c.json({ error: err.message, code: err.code }, err.code === 'not_found' ? 404 : err.code === 'forbidden' ? 403 : 400)
+    if (err instanceof ReceiptError) return c.json({ error: err.message, code: err.code }, err.code === 'not_found' ? 404 : err.code === 'forbidden' ? 403 : err.code === 'gone' ? 410 : 400)
+    if (err instanceof ConnectError) return c.json({ error: err.message, code: err.code }, 400)
+    if (err instanceof SyntaxError) return c.json({ error: 'invalid JSON body' }, 400)
     console.error('[api] unhandled', err)
     return c.json({ error: 'internal error' }, 500)
   })
@@ -97,9 +111,12 @@ export function createApp(d: Deps) {
     app.post('/demo/claim', async (c) => {
       const { code } = await c.req.json<{ code?: string }>()
       const { user } = await d.pairing.claim(String(code ?? ''), { id: 1, first_name: 'Megh', username: 'megh_demo' })
-      if (user.tz === 'UTC') await d.store.updateUser(user.id, { tz: process.env.DEMO_TZ || 'Asia/Dubai', googleEmail: 'megh@recall.demo' })
+      const ready = user.tz === 'UTC' ? await d.store.updateUser(user.id, { tz: process.env.DEMO_TZ || 'Asia/Dubai', googleEmail: 'megh@recall.demo' }) : user
+      await seedDemo(d, ready)
       return c.json({ ok: true, statusUrl: statusUrl(user) })
     })
+    // What the bot would have sent (no TELEGRAM_BOT_TOKEN in demo).
+    app.get('/demo/outbox', (c) => c.json(d.messenger instanceof FakeMessenger ? d.messenger.outbox : []))
   }
 
   // ---------------------------------------------------------------- google
@@ -257,7 +274,8 @@ export function createApp(d: Deps) {
   app.get('/s/:token', rateLimit(60, 60_000), async (c) => {
     const view = await d.glass.view(c.req.param('token')!)
     if (!view) return c.html(simplePage('Not found', 'This status link is not valid.'), 404)
-    return c.html(glassStatusPage(c.req.param('token')!, view.wearer))
+    const owner = await d.store.getUserByStatusToken(c.req.param('token')!)
+    return c.html(glassStatusPage(c.req.param('token')!, view.wearer, owner ? d.connect.link(owner) : undefined))
   })
   app.get('/s/:token/state', rateLimit(120, 60_000), async (c) => {
     const view = await d.glass.view(c.req.param('token')!)
@@ -315,6 +333,22 @@ export function createApp(d: Deps) {
     const card = await d.sameCards.lock(v.card.id, 'b')
     return c.json({ status: card.status, lockedA: Boolean(card.lockedAAt), lockedB: Boolean(card.lockedBAt) })
   })
+
+  // ------------------------------------------------------ Telegram + Mini App
+  mountMiniApp(app, d)
+  if (opts.bot) {
+    // Telegram sends X-Telegram-Bot-Api-Secret-Token; grammY rejects anything else.
+    app.post('/api/telegram/webhook', webhookCallback(opts.bot, 'hono', { secretToken: d.cfg.telegram.webhookSecret }))
+  }
+  const miniAppRoot = resolve(d.cfg.miniAppDir)
+  if (existsSync(resolve(miniAppRoot, 'index.html'))) {
+    app.get('/app', (c) => c.redirect('/app/'))
+    app.use('/app/*', serveStatic({ root: miniAppRoot, rewriteRequestPath: (p) => p.replace(/^\/app/, '') || '/' }))
+    app.get('/app/*', serveStatic({ root: miniAppRoot, path: 'index.html' }))
+  } else {
+    app.get('/app/*', (c) => c.html(simplePage('Mini App not built', 'Run npm run build in telegram-app/.'), 503))
+  }
+  app.get('/', (c) => c.redirect('/app/'))
 
   return app
 }

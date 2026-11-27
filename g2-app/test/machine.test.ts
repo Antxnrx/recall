@@ -73,7 +73,7 @@ describe('state machine', () => {
     expect(r.s).toMatchObject({ name: 'attendee', index: 0 })
     const v = render(r.s)
     expect(v.title).toBe('1/2 · Sarah K · LayerZero · Protocol')
-    expect(v.body).toContain('Last: ships in March ✓')
+    expect(v.body).toContain('Last: ships in March ●')
     expect(v.body).toContain('You owe: send the audit report (Fri 4 Dec)')
     const r2 = run(r.s, [g('longPress')])
     expect(r2.s).toMatchObject({ name: 'listening', mode: 'note', personId: 'p1' })
@@ -156,6 +156,24 @@ describe('rendering fits the G2 display', () => {
     expect(utf8Len(v.title)).toBeLessThanOrEqual(63)
     expect(utf8Len(v.footer)).toBeLessThanOrEqual(63)
     expect(utf8Len(v.body)).toBeLessThanOrEqual(900)
+  })
+
+  // Glyphs checked by rendering them in evenhub-simulator 0.9.5: these draw; ✓ ✔ ✎ ✗ ☑ ◦ render as nothing.
+  const LENS_SAFE = new Set([...'·…→▶○●★◆■•↓↑×“”'])
+  const unsafe = (t: string) => [...t].filter((ch) => ch.charCodeAt(0) > 126 && !LENS_SAFE.has(ch))
+  it.each(states.map((s) => [s.name, s] as const))('%s uses only glyphs the G2 font can draw', (_n, s) => {
+    const v = render(s)
+    expect(unsafe(v.title + v.body + v.footer)).toEqual([])
+  })
+  it('consent markers on attendee cards are drawable', () => {
+    for (const status of ['approved', 'edited', 'pending', 'private']) {
+      const m: Meeting = { ...meeting, attendees: [{ ...meeting.attendees[0], lastNoteStatus: status }] }
+      const v = render({ name: 'attendee', meeting: m, index: 0 })
+      expect(unsafe(v.body)).toEqual([])
+      if (status === 'approved') expect(v.body).toContain('ships in March ●')
+      if (status === 'edited') expect(v.body).toContain('ships in March (edited)')
+      if (status === 'pending') expect(v.body).toContain('ships in March ○')
+    }
   })
 
   it('the page layout passes the SDK validator', () => {

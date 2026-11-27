@@ -68,7 +68,9 @@ export class Meetings {
     const people = await this.store.listPeople(user.id)
     const attendees: AttendeeCard[] = []
     for (const a of ev.attendees.filter((x) => !x.self)) {
-      const person = people.find((p) => p.email && p.email.toLowerCase() === a.email.toLowerCase())
+      const byName = (n: string) => people.filter((p) => p.displayName.trim().toLowerCase() === n.trim().toLowerCase())
+      // Email first; else a unique exact name match (people connected by QR have no email yet).
+      const person = people.find((p) => p.email && p.email.toLowerCase() === a.email.toLowerCase()) ?? (a.name && byName(a.name).length === 1 ? byName(a.name)[0] : undefined)
       attendees.push(await this.card(user, a.name || a.email.split('@')[0], a.email, person))
     }
     return {

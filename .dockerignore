@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.env
+**/*.env.local
+**/*.ehpk
+**/*.tsbuildinfo
+.git
+docs
+g2-app
+backend/test
+backend/evals
+backend/scripts
+telegram-app/test

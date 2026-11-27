@@ -5,21 +5,33 @@ import { FakeCalendar, seedDemoCalendar } from '../src/providers/calendar.js'
 import { FakeMailer } from '../src/providers/mail.js'
 import { FakeTranscriber } from '../src/providers/stt.js'
 import { RulesInterpreter } from '../src/services/interpreter.js'
+import { FakeMessenger } from '../src/services/messenger.js'
 import { MemoryStore } from '../src/store/memory.js'
 import type { User } from '../src/store/types.js'
 
 export const NOW = new Date('2026-11-30T10:00:00.000Z') // 14:00 in Dubai
 
-export async function setup(opts: { now?: Date; noteSendDelayMs?: number } = {}) {
+export const BOT_TOKEN = '123456:TEST-token'
+
+export async function setup(opts: { now?: Date; noteSendDelayMs?: number; demo?: boolean } = {}) {
   const now = opts.now ?? NOW
-  const cfg = loadConfig({ DEMO_MODE: 'true', PUBLIC_BASE_URL: 'http://recall.test', INTERNAL_SECRET: 'internal-test', LINK_SECRET: 'link-test-secret', UNDO_WINDOW_MS: '60000' })
+  const demo = opts.demo ?? true
+  const cfg = loadConfig({
+    DEMO_MODE: String(demo),
+    PUBLIC_BASE_URL: 'http://recall.test',
+    INTERNAL_SECRET: 'internal-test',
+    LINK_SECRET: 'link-test-secret',
+    UNDO_WINDOW_MS: '60000',
+    ...(demo ? {} : { TOKEN_ENC_KEY: 'a'.repeat(64), TELEGRAM_BOT_TOKEN: BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET: 'hook-secret', MINIAPP_URL: 'https://recall.test/app/' }),
+  })
   const store = new MemoryStore()
   const calendar = new FakeCalendar()
   seedDemoCalendar(calendar, now)
   const mailer = new FakeMailer()
-  const deps: Deps = await buildDeps(cfg, { store, calendar, mailer, transcriber: new FakeTranscriber(), interpreter: new RulesInterpreter(), now: () => now, noteSendDelayMs: opts.noteSendDelayMs ?? 30 })
+  const messenger = new FakeMessenger()
+  const deps: Deps = await buildDeps(cfg, { store, calendar, mailer, messenger, transcriber: new FakeTranscriber(), interpreter: new RulesInterpreter(), now: () => now, noteSendDelayMs: opts.noteSendDelayMs ?? 30 })
   const app = createApp(deps)
-  return { cfg, deps, app, store, calendar, mailer, now }
+  return { cfg, deps, app, store, calendar, mailer, messenger, now }
 }
 
 export async function pairedUser(deps: Deps, name = 'Megh Vyas', telegramId = 1): Promise<{ user: User; token: string }> {
