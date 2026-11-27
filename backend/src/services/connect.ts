@@ -1,6 +1,7 @@
 import type { Person, Store, User } from '../store/types.js'
 import type { RecallBus } from './events.js'
 import type { Ledger } from './ledger.js'
+import type { Profiles } from './profiles.js'
 import { ensureTelegramUser, type TelegramIdentity } from './users.js'
 import type { Vault } from './vault.js'
 
@@ -25,6 +26,7 @@ export class Connect {
     private ledger: Ledger,
     private bus: RecallBus,
     private botUsername: string,
+    private profiles?: Profiles,
   ) {}
 
   link(user: User) {
@@ -41,6 +43,10 @@ export class Connect {
     const inScanner = await this.linkCard(scanner, owner)
     await this.vault.fileToday(owner, inOwner.person.id)
     await this.vault.fileToday(scanner, inScanner.person.id)
+    // Photo + bio from Telegram for both cards (best effort, never blocks connecting).
+    const [ownerCard, scannerCard] = await Promise.all([this.enrich(inOwner.person, scanner), this.enrich(inScanner.person, owner)])
+    inOwner.person = ownerCard
+    inScanner.person = scannerCard
     if (inOwner.created || inScanner.created) {
       await this.ledger.append(owner.id, 'connect', { personId: inOwner.person.id, via: 'qr' })
       await this.ledger.append(scanner.id, 'connect', { personId: inScanner.person.id, via: 'qr' })
@@ -71,5 +77,18 @@ export class Connect {
       connectedVia: 'qr',
     })
     return { person, created: true }
+  }
+
+  private async enrich(card: Person, who: User): Promise<Person> {
+    if (!this.profiles || !who.telegramId) return card
+    type Prof = { photoDataUrl?: string; bio?: string }
+    let timer: NodeJS.Timeout | undefined
+    const timeout = new Promise<Prof>((r) => (timer = setTimeout(() => r({}), 6000)))
+    const prof: Prof = await Promise.race([this.profiles.get(who.telegramId).catch((): Prof => ({})), timeout])
+    clearTimeout(timer)
+    const patch: Partial<Person> = {}
+    if (prof.photoDataUrl) patch.photoUrl = prof.photoDataUrl
+    if (prof.bio) patch.bio = prof.bio
+    return Object.keys(patch).length ? this.store.updatePerson(card.id, patch) : card
   }
 }

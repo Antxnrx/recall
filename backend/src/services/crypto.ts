@@ -57,3 +57,17 @@ export function verifyToken<T extends Record<string, unknown>>(token: string, se
     return null
   }
 }
+
+/** Stable, unguessable id for a public resource: "<id>.<mac>" (no expiry). */
+export function signId(id: string, secret: string, purpose: string): string {
+  return `${id}.${createHmac('sha256', secret).update(`${purpose}:${id}`).digest('base64url').slice(0, 22)}`
+}
+
+export function verifySignedId(signed: string, secret: string, purpose: string): string | null {
+  const i = signed.lastIndexOf('.')
+  if (i <= 0) return null
+  const id = signed.slice(0, i)
+  const a = Buffer.from(signed)
+  const b = Buffer.from(signId(id, secret, purpose))
+  return a.length === b.length && timingSafeEqual(a, b) ? id : null
+}

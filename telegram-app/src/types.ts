@@ -13,6 +13,8 @@ export interface Person {
   /** A connected Recall user: notes about them go out as receipts. */
   linked: boolean
   avatar_url?: string
+  /** Their Telegram bio, read when they connected. */
+  bio?: string
   topics: string[]
   latest_memory?: string
   latest_status?: ConsentStatus

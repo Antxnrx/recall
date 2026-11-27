@@ -51,6 +51,7 @@ const toPerson = (r: Row): Person => ({
   telegramUsername: opt(r.telegram_username),
   linkedUserId: opt(r.linked_user_id),
   photoUrl: opt(r.avatar_url),
+  bio: opt(r.bio),
   connectedVia: (r.connected_via as Person['connectedVia']) ?? 'calendar',
   createdAt: r.created_at as string,
 })
@@ -77,6 +78,7 @@ const fromPerson = (p: Partial<Person>): Row => {
     telegram_username: p.telegramUsername,
     linked_user_id: nul('linkedUserId'),
     avatar_url: p.photoUrl,
+    bio: p.bio,
     connected_via: p.connectedVia,
   }
 }

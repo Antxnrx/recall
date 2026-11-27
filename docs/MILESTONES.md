@@ -122,6 +122,10 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 | Lens glyph audit: ✓ ✎ ✗ don't render on G2 → ● ○ (edited); test guards every lens string | M | ✅ | `megh's` |
 | One Docker image (API + bot + Mini App), CI builds and boots it | M | ✅ | `megh's` |
 | Store contract test (memory always; Supabase when given a project) | M | ✅ | `megh's` |
+| Same Card on the lens (tap attendee → card → tap to lock) | M | ✅ | `megh's` |
+| Late note by Telegram to a connected organiser / guests | M | ✅ | `megh's` |
+| Telegram photo + bio on connect (signed photo links) | M | ✅ | `megh's` |
+| Locked Same Card → promises + due reminders on both sides | M | ✅ | `megh's` |
 | Mini App UI restyle against the API contract | A | ⏳ | — |
 
 ## M3 — Vault + nudges (28 Nov)

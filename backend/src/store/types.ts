@@ -32,7 +32,10 @@ export interface Person {
   telegramUsername?: string
   /** Set when the person is a Recall user who connected (consent). */
   linkedUserId?: string
+  /** Telegram profile photo as a data: URL (served to the Mini App via a signed /p/ link). */
   photoUrl?: string
+  /** Telegram bio, read when they connected. */
+  bio?: string
   connectedVia: 'qr' | 'calendar' | 'voice'
   createdAt: string
 }

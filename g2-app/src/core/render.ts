@@ -36,7 +36,8 @@ export function render(s: State): View {
       const lines = [a.lastNote ? line(`Last: ${a.lastNote}${status}`) : 'No notes yet']
       for (const w of a.youOwe.slice(0, 2)) lines.push(line(`You owe: ${w}`))
       for (const w of a.theyOwe.slice(0, 2)) lines.push(line(`They owe: ${w}`))
-      return { title: line(`${s.index + 1}/${s.meeting.attendees.length} · ${a.line1}`), body: block(lines), footer: '↓ next · ↑ back · hold: add note' }
+      const shareable = a.personId && a.youOwe.length + a.theyOwe.length > 0
+      return { title: line(`${s.index + 1}/${s.meeting.attendees.length} · ${a.line1}`), body: block(lines), footer: shareable ? 'tap: Same Card · hold: note · ↓ next' : '↓ next · ↑ back · hold: add note' }
     }
     case 'late':
       return {
@@ -58,6 +59,8 @@ export function render(s: State): View {
       return { title: 'RECALL', body: '…', footer: '' }
     case 'note':
       return { title: line(s.lines[0] ?? 'SAVE NOTE?'), body: block(s.lines.slice(1)), footer: 'tap: save · 2× tap: discard' }
+    case 'sameCard':
+      return { title: line(s.card.title), body: block(s.card.lines.length ? s.card.lines : ['Nothing agreed yet']), footer: line(s.card.footer) }
     case 'message':
       return { title: 'RECALL', body: block([s.text]), footer: '' }
   }

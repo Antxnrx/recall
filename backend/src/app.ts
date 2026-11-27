@@ -20,6 +20,7 @@ import { seedDemo } from './services/demoSeed.js'
 import { FakeMessenger } from './services/messenger.js'
 import { ReceiptError } from './services/receipts.js'
 import { VaultError } from './services/vault.js'
+import { verifySignedId } from './services/crypto.js'
 import type { User } from './store/types.js'
 
 type Env = { Variables: { user: User } }
@@ -241,19 +242,22 @@ export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
   app.post('/api/same-card', device, async (c) => {
     const { personId, eventId } = await c.req.json<{ personId?: string; eventId?: string }>()
     if (!personId) return c.json({ error: 'personId required' }, 400)
-    const card = await d.sameCards.create(c.get('user'), personId, eventId)
-    return c.json({ card, counterpartLink: d.sameCards.counterpartLink(card) })
+    const u = c.get('user')
+    const card = await d.sameCards.create(u, personId, eventId)
+    return c.json({ card, counterpartLink: d.sameCards.counterpartLink(card), lens: await d.sameCards.lensView(card, u.tz) })
   })
 
   app.get('/api/same-card/:id', device, async (c) => {
+    const u = c.get('user')
     const card = await d.sameCards.get(c.req.param('id')!)
-    if (card.userA !== c.get('user').id) return c.json({ error: 'not found' }, 404)
-    return c.json({ card })
+    if (card.userA !== u.id) return c.json({ error: 'not found' }, 404)
+    return c.json({ card, lens: await d.sameCards.lensView(card, u.tz) })
   })
 
   app.post('/api/same-card/:id/lock', device, async (c) => {
-    const card = await d.sameCards.lock(c.req.param('id')!, 'a', { userId: c.get('user').id })
-    return c.json({ card })
+    const u = c.get('user')
+    const card = await d.sameCards.lock(c.req.param('id')!, 'a', { userId: u.id })
+    return c.json({ card, lens: await d.sameCards.lensView(card, u.tz) })
   })
 
   app.get('/api/ledger', device, async (c) => {
@@ -268,6 +272,15 @@ export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
     const user = typeof telegramId === 'number' ? await d.store.getUserByTelegramId(telegramId) : undefined
     if (!user) return c.json({ error: 'unknown telegram user' }, 404)
     return c.json({ card: await d.sameCards.lock(c.req.param('id')!, 'b', { userId: user.id }) })
+  })
+
+  // ------------------------------------------- public: profile photos (signed links)
+  app.get('/p/:signed', rateLimit(300, 60_000), async (c) => {
+    const id = verifySignedId(c.req.param('signed')!, d.cfg.linkSecret, 'photo')
+    const person = id ? await d.store.getPerson(id) : undefined
+    const m = person?.photoUrl?.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/)
+    if (!m) return c.body(null, 404)
+    return c.body(Buffer.from(m[2], 'base64'), 200, { 'content-type': m[1], 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' })
   })
 
   // ------------------------------------------------- public: Glass Status

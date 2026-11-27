@@ -4,6 +4,7 @@ import type { Mailer } from '../providers/mail.js'
 import type { Action, Commitment, Person, Store, User } from '../store/types.js'
 import type { RecallBus } from './events.js'
 import type { Ledger } from './ledger.js'
+import type { Messenger } from './messenger.js'
 import { fitBytes, firstName } from './text.js'
 import { formatDay, formatTime, parseWhen } from './timeparse.js'
 
@@ -52,7 +53,7 @@ export class Meetings {
     private mailer: Mailer,
     private ledger: Ledger,
     private bus: RecallBus,
-    private opts: { lookaheadMinutes: number; undoWindowMs: number; noteSendDelayMs: number; now?: () => Date },
+    private opts: { lookaheadMinutes: number; undoWindowMs: number; noteSendDelayMs: number; now?: () => Date; messenger?: Messenger },
   ) {}
 
   private now() {
@@ -202,13 +203,25 @@ export class Meetings {
       ? event.attendees.filter((a) => !a.self && a.email)
       : [event.attendees.find((a) => a.organizer) ?? { email: event.organizerEmail ?? '', name: undefined }].filter((a) => a.email)
     if (!recipients.length) throw new LateError('no one to notify on this event', 'invalid')
+    // Recipients who connected with the wearer on Recall get it on Telegram; everyone else by email.
+    const people = await this.store.listPeople(user.id)
+    const tg: { telegramId: number; name: string }[] = []
+    const email: typeof recipients = []
+    for (const r of recipients) {
+      const p = people.find((x) => x.linkedUserId && x.email?.toLowerCase() === r.email.toLowerCase())
+      const linked = p?.linkedUserId ? await this.store.getUser(p.linkedUserId) : undefined
+      if (this.opts.messenger && linked?.telegramId) tg.push({ telegramId: linked.telegramId, name: p!.displayName })
+      else email.push(r)
+    }
     const greet = recipients.length === 1 ? `Hi ${firstName(recipients[0].name || '')}`.trim() : 'Hi all'
     const subject = `Running ${opt.minutes} min late: ${event.title}`
     const body = `${greet},\n\nSorry, I'm running about ${opt.minutes} minutes late for "${event.title}". On my way.\n\n${firstName(user.displayName)}`
-    const to = recipients.map((r) => r.email).join(', ')
+    const telegramText = `⏱ ${user.displayName} is running about ${opt.minutes} min late for "${event.title}". On the way.`
+    const to = email.map((r) => r.email).join(', ')
     const who = recipients.length === 1 ? firstName(recipients[0].name || recipients[0].email) : 'everyone'
-    const action = await this.store.createAction({ userId: user.id, type: 'late_note', eventId: event.id, payload: { to, subject, body, minutes: opt.minutes, title: event.title }, status: 'pending' })
-    return { action, confirmText: fitBytes(`Tell ${who} you're ${opt.minutes} min late?`, 120) }
+    const via = tg.length && !email.length ? ' on Telegram' : ''
+    const action = await this.store.createAction({ userId: user.id, type: 'late_note', eventId: event.id, payload: { to, subject, body, minutes: opt.minutes, title: event.title, telegram: tg, telegramText }, status: 'pending' })
+    return { action, confirmText: fitBytes(`Tell ${who}${via} you're ${opt.minutes} min late?`, 120) }
   }
 
   async confirm(user: User, actionId: string): Promise<{ action: Action; resultText: string }> {
@@ -217,7 +230,8 @@ export class Meetings {
     const now = this.now()
     if (action.type === 'late_note') {
       const p = action.payload as { to: string; subject: string; body: string; title: string }
-      const draftId = await this.mailer.createDraft(user.id, p.to, p.subject, p.body)
+      // Email recipients get a Gmail draft now (sent after the undo window); Telegram ones are sent then too.
+      const draftId = p.to ? await this.mailer.createDraft(user.id, p.to, p.subject, p.body) : undefined
       const done = await this.store.updateAction(action.id, { status: 'done', executedAt: now.toISOString(), undoDeadline: new Date(now.getTime() + this.opts.noteSendDelayMs).toISOString(), reversePayload: { draftId, sent: false } })
       // Delay the actual send so the 5-second lens undo can cancel it.
       this.sendTimers.set(action.id, setTimeout(() => void this.sendLateNote(user.id, action.id), this.opts.noteSendDelayMs))
@@ -260,7 +274,7 @@ export class Meetings {
       if (rev.sent) throw new LateError('note already sent', 'expired')
       clearTimeout(this.sendTimers.get(action.id))
       this.sendTimers.delete(action.id)
-      await this.mailer.deleteDraft(user.id, String(rev.draftId))
+      if (rev.draftId) await this.mailer.deleteDraft(user.id, String(rev.draftId))
       const undone = await this.store.updateAction(action.id, { status: 'undone', undoneAt: this.now().toISOString() })
       await this.ledger.append(user.id, 'late_note.cancelled', { actionId: action.id })
       return { action: undone, resultText: 'Cancelled · nothing sent' }
@@ -281,10 +295,12 @@ export class Meetings {
     const action = await this.store.getAction(actionId)
     if (!action || action.status !== 'done' || action.reversePayload?.sent) return
     try {
-      await this.mailer.sendDraft(userId, String(action.reversePayload?.draftId))
+      if (action.reversePayload?.draftId) await this.mailer.sendDraft(userId, String(action.reversePayload.draftId))
+      const p = action.payload as { telegram?: { telegramId: number }[]; telegramText?: string }
+      for (const r of p.telegram ?? []) await this.opts.messenger?.send(r.telegramId, { text: p.telegramText ?? '' })
       await this.store.updateAction(actionId, { reversePayload: { ...action.reversePayload, sent: true, sentAt: this.now().toISOString() } })
       await this.ledger.append(userId, 'late_note.sent', { actionId, eventId: action.eventId })
-      this.bus.emit('late.sent', { userId, eventId: action.eventId, to: String((action.payload as { to: string }).to) })
+      this.bus.emit('late.sent', { userId, eventId: action.eventId, to: [String((action.payload as { to: string }).to), ...(p.telegram ?? []).map((r) => `telegram:${r.telegramId}`)].filter(Boolean).join(', ') })
     } catch (err) {
       console.error('[meetings] sending late note failed', err)
       await this.store.updateAction(actionId, { status: 'failed' })

@@ -68,6 +68,8 @@ export default function CardDetail({ person, open, onClose, onChange }: Props) {
         </div>
       </div>
 
+      {person.bio && <div style={{ padding: '0 20px 14px', fontSize: 14, color: '#e5e5ea', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{person.bio}</div>}
+
       <div style={{ padding: '0 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {(pickRole ? ROLES : [person.role_badge]).map((r) => (
           <button

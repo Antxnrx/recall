@@ -2,7 +2,7 @@
 // effect is returned as an Effect for the adapter (main.ts) to run. This keeps
 // the whole interaction testable in Node.
 
-import type { Decline, LateOption, Meeting, VoiceResult } from './types'
+import type { Decline, LateOption, LensSameCard, Meeting, VoiceResult } from './types'
 
 export type Gesture = 'click' | 'doubleClick' | 'swipeUp' | 'swipeDown' | 'longPress' | 'longPressRelease'
 
@@ -16,7 +16,8 @@ export type State =
   | { name: 'confirm'; meeting?: Meeting; actionId: string; text: string }
   | { name: 'undo'; meeting?: Meeting; actionId: string; text: string; secondsLeft: number }
   | { name: 'listening'; meeting?: Meeting; mode: 'note' | 'command'; captureId: string; personId?: string; seconds: number }
-  | { name: 'processing'; meeting?: Meeting }
+  | { name: 'processing'; meeting?: Meeting; index?: number }
+  | { name: 'sameCard'; meeting: Meeting; index: number; card: LensSameCard }
   | { name: 'note'; meeting?: Meeting; noteId: string; lines: string[] }
   | { name: 'message'; meeting?: Meeting; text: string; secondsLeft: number }
 
@@ -33,6 +34,8 @@ export type Effect =
   | { type: 'capture'; state: 'listening' | 'off'; captureId: string }
   | { type: 'saveNote'; noteId: string }
   | { type: 'discardNote'; noteId: string }
+  | { type: 'openSameCard'; personId: string; eventId: string }
+  | { type: 'lockSameCard'; cardId: string }
   | { type: 'exit' }
 
 export type Event =
@@ -51,6 +54,7 @@ export type Event =
   | { type: 'noteSaved'; text: string }
   | { type: 'noteDiscarded' }
   | { type: 'declined'; byName: string }
+  | { type: 'sameCardLoaded'; card: LensSameCard }
   | { type: 'error'; message: string }
 
 export const MAX_LISTEN_SECONDS = 15
@@ -147,6 +151,12 @@ export function reduce(s: State, e: Event): Out {
         if (e.gesture === 'swipeUp') return stay(s.index === 0 ? { name: 'next', meeting: s.meeting } : { ...s, index: s.index - 1 })
         if (e.gesture === 'doubleClick') return stay({ name: 'next', meeting: s.meeting })
         if (e.gesture === 'longPress') return startListening(s, 'note', s.meeting.attendees[s.index]?.personId)
+        if (e.gesture === 'click') {
+          // Same Card: shared next steps with this person, from both sides' promises.
+          const a = s.meeting.attendees[s.index]
+          if (!a?.personId || a.youOwe.length + a.theyOwe.length === 0) return stay(message(s, 'No promises to share yet'))
+          return { state: { name: 'processing', meeting: s.meeting, index: s.index }, effects: [{ type: 'openSameCard', personId: a.personId, eventId: s.meeting.event.id }] }
+        }
       }
       if (e.type === 'refresh') return { state: s, effects: [{ type: 'loadNext' }] }
       if (e.type === 'nextLoaded' && e.meeting) return stay({ ...s, meeting: e.meeting, index: Math.min(s.index, Math.max(e.meeting.attendees.length - 1, 0)) })
@@ -184,7 +194,13 @@ export function reduce(s: State, e: Event): Out {
       }
       return stay(s)
 
+    case 'sameCard':
+      if (e.type === 'gesture' && e.gesture === 'click' && s.card.status === 'open') return { state: { name: 'processing', meeting: s.meeting, index: s.index }, effects: [{ type: 'lockSameCard', cardId: s.card.cardId }] }
+      if (e.type === 'gesture' && e.gesture === 'doubleClick') return stay({ name: 'attendee', meeting: s.meeting, index: s.index })
+      return stay(s)
+
     case 'processing':
+      if (e.type === 'sameCardLoaded' && s.meeting) return stay({ name: 'sameCard', meeting: s.meeting, index: s.index ?? 0, card: e.card })
       if (e.type === 'optionsLoaded' && s.meeting) return stay({ name: 'late', meeting: s.meeting, options: e.options, cursor: 0 })
       if (e.type === 'staged') return stay({ name: 'confirm', meeting: s.meeting, actionId: e.actionId, text: e.text })
       if (e.type === 'confirmed') return stay({ name: 'undo', meeting: s.meeting, actionId: e.actionId, text: e.text, secondsLeft: e.undoSeconds })
