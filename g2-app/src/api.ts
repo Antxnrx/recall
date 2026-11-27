@@ -1,4 +1,4 @@
-import type { Decline, LateOption, Meeting, VoiceResult } from './core/types'
+import type { Decline, LateOption, Meeting, VoiceResult, LensSameCard } from './core/types'
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly body?: unknown) {
@@ -50,6 +50,12 @@ export class RecallApi {
   }
   undo(actionId: string) {
     return this.req<{ resultText: string }>(`/api/actions/${encodeURIComponent(actionId)}/undo`, { method: 'POST' })
+  }
+  openSameCard(personId: string, eventId?: string) {
+    return this.req<{ lens: LensSameCard }>('/api/same-card', { method: 'POST', body: JSON.stringify({ personId, eventId }) })
+  }
+  lockSameCard(cardId: string) {
+    return this.req<{ lens: LensSameCard }>(`/api/same-card/${encodeURIComponent(cardId)}/lock`, { method: 'POST' })
   }
   capture(state: 'listening' | 'off', captureId: string) {
     return this.req<{ declined: boolean; pending: Decline[] }>('/api/capture', { method: 'POST', body: JSON.stringify({ state, captureId }) })

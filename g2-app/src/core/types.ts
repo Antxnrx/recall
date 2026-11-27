@@ -36,3 +36,13 @@ export interface Decline {
   byName: string
   at: string
 }
+
+/** A Same Card as the lens shows it (backend: SameCards.lensView). */
+export interface LensSameCard {
+  cardId: string
+  title: string
+  lines: string[]
+  status: 'open' | 'waiting' | 'locked'
+  footer: string
+  linked: boolean
+}

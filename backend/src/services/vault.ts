@@ -1,4 +1,5 @@
 import type { Commitment, Folder, Memory, Person, Store, User } from '../store/types.js'
+import { signId } from './crypto.js'
 import type { Ledger } from './ledger.js'
 
 export const ROLE_BADGES = ['Builder', 'Trader', 'Creator', 'Investor', 'Protocol', 'Other'] as const
@@ -20,6 +21,7 @@ export interface PersonCard {
   email?: string
   linked: boolean
   avatar_url?: string
+  bio?: string
   topics: string[]
   latest_memory?: string
   latest_status?: Memory['consentStatus']
@@ -80,7 +82,15 @@ export class Vault {
     private store: Store,
     private ledger: Ledger,
     private now: () => Date = () => new Date(),
+    private photos?: { secret: string; baseUrl: string },
   ) {}
+
+  /** Stored photos are served from an unguessable, stable link (an <img> can't send Telegram auth). */
+  photoLink(p: Person): string | undefined {
+    if (!p.photoUrl) return undefined
+    if (!p.photoUrl.startsWith('data:')) return p.photoUrl
+    return this.photos ? `${this.photos.baseUrl}/p/${signId(p.id, this.photos.secret, 'photo')}` : undefined
+  }
 
   /** File a person into the owner's folder for today (created on first use). */
   async fileToday(owner: User, personId: string): Promise<Folder> {
@@ -101,7 +111,8 @@ export class Vault {
       company: p.company,
       email: p.email,
       linked: Boolean(p.linkedUserId),
-      avatar_url: p.photoUrl,
+      avatar_url: this.photoLink(p),
+      bio: p.bio,
       topics,
       latest_memory: memories[0]?.content,
       latest_status: memories[0]?.consentStatus,

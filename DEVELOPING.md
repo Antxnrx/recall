@@ -4,8 +4,8 @@ Three packages, one server:
 
 | Package | What | Tests |
 |---|---|---|
-| `backend/` | Hono API + Telegram bot (grammY) + nudges; serves the Mini App at `/app/` and the public pages `/s/…`, `/l/…` | `npm test` (68) |
-| `g2-app/` | Even Hub app for G2 (Vite + TS + SDK 0.0.16), packs to `recall.ehpk` | `npm test` (42) |
+| `backend/` | Hono API + Telegram bot (grammY) + nudges; serves the Mini App at `/app/` and the public pages `/s/…`, `/l/…`, `/p/…` | `npm test` (75) |
+| `g2-app/` | Even Hub app for G2 (Vite + TS + SDK 0.0.16), packs to `recall.ehpk` | `npm test` (46) |
 | `telegram-app/` | Telegram Mini App (React) | `npm test` (4) + build |
 
 Production is **one Docker image** (`Dockerfile` at the repo root): API, bot (webhook) and Mini App on one https origin.
@@ -54,7 +54,7 @@ Demo-only routes (never mounted in production): `POST /demo/claim {code}`, `GET 
 | Telegram bot | [@BotFather](https://t.me/BotFather) → `/newbot` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` |
 | Webhook secret | `openssl rand -hex 32` | `TELEGRAM_WEBHOOK_SECRET` |
 | Server secrets | `openssl rand -hex 32` ×3 | `TOKEN_ENC_KEY`, `LINK_SECRET`, `INTERNAL_SECRET` |
-| Supabase project | supabase.com → SQL editor: run `backend/supabase/migrations/000_base.sql`, `002_recall_v2.sql`, `003_recall_v3.sql` in order | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (service role) |
+| Supabase project | supabase.com → SQL editor: run `backend/supabase/migrations/000_base.sql`, `002_recall_v2.sql`, `003_recall_v3.sql`, `004_profiles.sql` in order | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (service role) |
 | Google OAuth | Cloud console → APIs: Calendar + Gmail → OAuth consent screen (**Testing**, add your test users) → Web client, redirect `https://<host>/oauth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 | Speech-to-text | console.groq.com | `GROQ_API_KEY` |
 | Claude | console.anthropic.com | `ANTHROPIC_API_KEY` (optional: rules engine otherwise) |
@@ -101,6 +101,7 @@ G2 glasses ──Bearer device token──▶ /api/*            (pair, next, lat
 Telegram   ──webhook + secret─────▶ /api/telegram/webhook   (bot: /start, /pair, connect, receipts, locks, done)
 Mini App   ──signed initData──────▶ /api/app/*         (vault, receipts, same cards, who remembers me)
 Anyone     ─────────────────────▶ /s/:token  /l/:token (Glass Status + please don't; Same Card web link)
+Mini App   <img> ─────────────────▶ /p/:id.:sig        (stored Telegram profile photos, signed links)
 Google     ──OAuth callback───────▶ /oauth/google/*
 ```
 
@@ -144,6 +145,9 @@ Deep links the bot opens: `/app/#/receipt/<id>`, `/app/#/same-card/<id>`, `/app/
 - **Writes are staged, confirmed, read back and undoable.** Calendar moves use the event's etag, notify guests, verify by re-reading, and undo with a reverse patch. Late notes are Gmail drafts sent after 8 s, so undo means nothing was sent. The code never deletes events or edits attendees (enforced by a test).
 - **Wearer-only audio.** Frames the Even app tags `other` are dropped on the phone; if the host classifies any frame, `unknown` frames are dropped too. Raw audio and transcripts are never stored.
 - **Quote-backed commitments.** A promise is kept only if its quote appears in what the wearer said.
+- **Same Card on the lens:** on an attendee card with promises, tap → the shared card ("You: … / Sarah: …"); tap again to lock; 2× tap back. Reopening shows the same open card. When both lock, every item becomes a promise in its owner's own vault, so due-date reminders reach the other person too.
+- **Late notes:** organiser / guests who connected with you on Recall get the note on Telegram from the bot; everyone else by Gmail. Both wait out the undo window.
+- **Photo and bio:** when two people connect, the bot reads each one's Telegram photo and bio (as their privacy settings allow). The photo is stored and served from a signed `/p/` link, so the bot token never reaches a client.
 - **Notes about people who never connected stay private** to the wearer (🔒 in the app). Once someone connects, every new note about them goes to them first.
 - **Receipts:** delete is a hard delete (note + its promises); the owner only sees "removed at their request" as a count. **Forget me** does that for everything one person keeps about you and unlinks the card.
 - **Consent ledger:** capture start/stop, declines, notes saved/discarded, receipts sent/approved/edited/deleted, connects, forget-me, calendar moves and Same Card locks go into a per-user SHA-256 hash chain (append-only in SQL). It never stores note content.

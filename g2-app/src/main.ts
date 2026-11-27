@@ -129,6 +129,14 @@ async function run(fx: Effect): Promise<void> {
       case 'discardNote':
         await api.discardNote(fx.noteId)
         return
+      case 'openSameCard': {
+        const r = await api.openSameCard(fx.personId, fx.eventId)
+        return dispatch({ type: 'sameCardLoaded', card: r.lens })
+      }
+      case 'lockSameCard': {
+        const r = await api.lockSameCard(fx.cardId)
+        return dispatch({ type: 'sameCardLoaded', card: r.lens })
+      }
       case 'exit':
         await bridge.shutDownPageContainer(1)
         return

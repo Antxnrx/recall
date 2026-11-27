@@ -113,7 +113,7 @@ Priority: **P0** must be real for submission · **P1** the differentiators · **
 
 #### F-14: Organiser-aware
 - Organiser: `events.patch` + `sendUpdates=all`.
-- Not organiser: a note to the organiser (Gmail, or Telegram if they're connected). Event untouched.
+- Not organiser: a note to the organiser (Gmail, or Telegram if they're connected — built). Event untouched.
 
 #### F-15: Undo
 - `MOVED → 15:15 · guests notified · UNDO (5)`; tap within 5 s → reverse patch.

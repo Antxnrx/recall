@@ -3,6 +3,7 @@ import { createBot, type BotInfo } from '../src/bot/bot.js'
 import { wireNotifications } from '../src/bot/notify.js'
 import { createApp } from '../src/app.js'
 import { signInitData, verifyInitData } from '../src/services/telegramAuth.js'
+import { FakeProfiles, type Profiles } from '../src/services/profiles.js'
 import { BOT_TOKEN, NOW, pairedUser, setup, sleep } from './helpers.js'
 
 const MEGH = { id: 1001, first_name: 'Megh', last_name: 'Vyas', username: 'megh' }
@@ -11,8 +12,8 @@ const EVE = { id: 3003, first_name: 'Eve', username: 'eve' }
 
 const BOT_INFO = { id: 42, is_bot: true, first_name: 'Recall', username: 'recallg2_bot', can_join_groups: false, can_read_all_group_messages: false, supports_inline_queries: false } as unknown as BotInfo
 
-async function world() {
-  const s = await setup({ demo: false })
+async function world(opts: { profiles?: Profiles } = {}) {
+  const s = await setup({ demo: false, ...opts })
   wireNotifications(s.deps)
   const megh = await pairedUser(s.deps, 'Megh Vyas', MEGH.id)
   await s.deps.store.updateUser(megh.user.id, { telegramUsername: MEGH.username, googleTokensEnc: 'connected' })
@@ -339,5 +340,118 @@ describe('Glass Status page', () => {
     const w = await world()
     const html = await (await w.app.request(`/s/${w.megh.user.statusToken}`)).text()
     expect(html).toContain(`https://t.me/recallg2_bot?start=c_${w.megh.user.connectCode}`)
+  })
+})
+
+const RAJ = { id: 4004, first_name: 'Raj', last_name: 'P', username: 'raj_daos' }
+
+describe('Late note to a connected organiser goes by Telegram', () => {
+  async function rajConnected() {
+    const w = await world()
+    const me = await w.get('/api/app/me')
+    const r = await w.deps.connect.connect(RAJ, new URL(me.body.connect_url).searchParams.get('start')!.slice(2))
+    // The calendar organiser of "Intro with Raj" is raj@daoshub.example; his card learns that email.
+    await w.store.updatePerson(r.ownerCard.id, { email: 'raj@daoshub.example' })
+    const auth = { authorization: `Bearer ${w.megh.token}`, 'content-type': 'application/json' }
+    const staged = await (await w.app.request('/api/late', { method: 'POST', headers: auth, body: JSON.stringify({ eventId: 'demo-intro-raj', optionId: 'late10' }) })).json()
+    return { w, auth, staged }
+  }
+
+  it('sends on Telegram after the undo window, and no email', async () => {
+    const { w, auth, staged } = await rajConnected()
+    expect(staged.confirmText).toBe("Tell Raj on Telegram you're 10 min late?")
+    const done = await (await w.app.request(`/api/actions/${staged.actionId}/confirm`, { method: 'POST', headers: auth })).json()
+    expect(done.resultText).toBe('Note queued · sending…')
+    expect(w.messenger.to(RAJ.id).filter((m) => m.text.startsWith('⏱'))).toHaveLength(0) // not before the delay
+    await sleep(60)
+    expect(w.messenger.last(RAJ.id)?.text).toBe('⏱ Megh Vyas is running about 10 min late for "Intro with Raj". On the way.')
+    expect(w.mailer.sent).toHaveLength(0)
+    expect(w.mailer.drafts.size).toBe(0)
+  })
+
+  it('undo inside the window means nothing reaches him', async () => {
+    const { w, auth, staged } = await rajConnected()
+    await w.app.request(`/api/actions/${staged.actionId}/confirm`, { method: 'POST', headers: auth })
+    const undone = await (await w.app.request(`/api/actions/${staged.actionId}/undo`, { method: 'POST', headers: auth })).json()
+    expect(undone.resultText).toBe('Cancelled · nothing sent')
+    await sleep(60)
+    expect(w.messenger.to(RAJ.id).filter((m) => m.text.startsWith('⏱'))).toHaveLength(0)
+  })
+
+  it('an organiser who never connected still gets email', async () => {
+    const w = await world()
+    const auth = { authorization: `Bearer ${w.megh.token}`, 'content-type': 'application/json' }
+    const staged = await (await w.app.request('/api/late', { method: 'POST', headers: auth, body: JSON.stringify({ eventId: 'demo-intro-raj', optionId: 'late10' }) })).json()
+    expect(staged.confirmText).toBe("Tell Raj you're 10 min late?")
+    await w.app.request(`/api/actions/${staged.actionId}/confirm`, { method: 'POST', headers: auth })
+    await sleep(60)
+    expect(w.mailer.sent.map((m) => m.to)).toEqual(['raj@daoshub.example'])
+  })
+})
+
+describe('Same Card on the lens', () => {
+  it('opening twice shows the same card; lock → waiting → locked when Sarah locks', async () => {
+    const w = await world()
+    const r = await connectedWithNote(w)
+    const auth = { authorization: `Bearer ${w.megh.token}`, 'content-type': 'application/json' }
+    const open = async () => (await w.app.request('/api/same-card', { method: 'POST', headers: auth, body: JSON.stringify({ personId: r.ownerCard.id }) })).json()
+    const first = await open()
+    expect((await open()).card.id).toBe(first.card.id)
+    expect(first.lens).toMatchObject({ title: 'SAME CARD · SARAH K', status: 'open', footer: 'tap: lock · 2× tap: back', lines: ['You: send her the audit report (Fri 4 Dec)', 'Sarah: intro me to Raj'] })
+    const locked = await (await w.app.request(`/api/same-card/${first.card.id}/lock`, { method: 'POST', headers: auth })).json()
+    expect(locked.lens).toMatchObject({ status: 'waiting', footer: 'Locked · waiting for Sarah' })
+    await w.send('POST', `/api/app/same-cards/${first.card.id}/lock`, {}, SARAH)
+    const after = await (await w.app.request(`/api/same-card/${first.card.id}`, { headers: auth })).json()
+    expect(after.lens).toMatchObject({ status: 'locked', footer: 'Locked by both · follow-up in Telegram' })
+  })
+})
+
+describe('Locked Same Card → promises and reminders on both sides', () => {
+  it("the other person's items become their promises, with a due reminder", async () => {
+    const w = await world()
+    const r = await connectedWithNote(w)
+    const card = (await w.send('POST', `/api/app/people/${r.ownerCard.id}/same-card`, {})).body
+    // Sarah's item ("intro me to Raj") is due in 2 hours.
+    const stored = (await w.store.getSameCard(card.id))!
+    await w.store.updateSameCard(card.id, { items: stored.items.map((i) => (i.owner === 'b' ? { ...i, dueAt: new Date(NOW.getTime() + 2 * 3600_000).toISOString() } : i)) })
+    await w.send('POST', `/api/app/same-cards/${card.id}/lock`, {}, SARAH)
+    await w.send('POST', `/api/app/same-cards/${card.id}/lock`, {})
+    const meghInSarah = (await w.store.listPeople(r.scanner.id)).find((p) => p.linkedUserId === w.megh.user.id)!
+    const sarahs = await w.store.listCommitments(r.scanner.id, { personId: meghInSarah.id })
+    expect(sarahs.map((c) => `${c.who}:${c.what}`).sort()).toEqual(['me:intro me to Raj', 'them:send her the audit report'])
+    // Megh's side already had both: nothing duplicated.
+    expect((await w.store.listCommitments(w.megh.user.id, { personId: r.ownerCard.id })).length).toBe(2)
+    w.messenger.outbox = []
+    await w.deps.nudges.tick()
+    expect(w.messenger.to(SARAH.id).map((m) => m.text)).toContain('⏳ Due 16:00: intro me to Raj — for Megh Vyas')
+  })
+})
+
+describe('Photo and bio on connect', () => {
+  it('stores both cards’ Telegram photo and bio; the photo is served only from a signed link', async () => {
+    const jpeg = Buffer.from('fake-jpeg-bytes')
+    const w = await world({ profiles: new FakeProfiles({ [SARAH.id]: { photoDataUrl: `data:image/jpeg;base64,${jpeg.toString('base64')}`, bio: 'PM at LayerZero' }, [MEGH.id]: { bio: 'Building Recall for G2' } }) })
+    const me = await w.get('/api/app/me')
+    const r = await w.deps.connect.connect(SARAH, new URL(me.body.connect_url).searchParams.get('start')!.slice(2))
+    const sarah = (await w.get(`/api/app/people/${r.ownerCard.id}`)).body
+    expect(sarah.bio).toBe('PM at LayerZero')
+    expect(sarah.avatar_url).toMatch(new RegExp(`^http://recall\\.test/p/${r.ownerCard.id}\\.[\\w-]{22}$`))
+    const path = new URL(sarah.avatar_url).pathname
+    const img = await w.app.request(path)
+    expect(img.status).toBe(200)
+    expect(img.headers.get('content-type')).toBe('image/jpeg')
+    expect(Buffer.from(await img.arrayBuffer())).toEqual(jpeg)
+    expect((await w.app.request(path.slice(0, -3) + 'AAA')).status).toBe(404)
+    expect((await w.app.request(`/p/${r.ownerCard.id}`)).status).toBe(404)
+    const meghCard = (await w.get(`/api/app/people/${r.scannerCard.id}`, SARAH)).body
+    expect(meghCard).toMatchObject({ bio: 'Building Recall for G2' })
+    expect(meghCard.avatar_url).toBeUndefined()
+  })
+
+  it('a profile lookup failure never blocks connecting', async () => {
+    const w = await world({ profiles: { get: async () => Promise.reject(new Error('Telegram down')) } })
+    const me = await w.get('/api/app/me')
+    const r = await w.deps.connect.connect(SARAH, new URL(me.body.connect_url).searchParams.get('start')!.slice(2))
+    expect(r.ownerCard.linkedUserId).toBe(r.scanner.id)
   })
 })

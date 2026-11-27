@@ -6,6 +6,7 @@ import { FakeMailer } from '../src/providers/mail.js'
 import { FakeTranscriber } from '../src/providers/stt.js'
 import { RulesInterpreter } from '../src/services/interpreter.js'
 import { FakeMessenger } from '../src/services/messenger.js'
+import type { Profiles } from '../src/services/profiles.js'
 import { MemoryStore } from '../src/store/memory.js'
 import type { User } from '../src/store/types.js'
 
@@ -13,7 +14,7 @@ export const NOW = new Date('2026-11-30T10:00:00.000Z') // 14:00 in Dubai
 
 export const BOT_TOKEN = '123456:TEST-token'
 
-export async function setup(opts: { now?: Date; noteSendDelayMs?: number; demo?: boolean } = {}) {
+export async function setup(opts: { now?: Date; noteSendDelayMs?: number; demo?: boolean; profiles?: Profiles } = {}) {
   const now = opts.now ?? NOW
   const demo = opts.demo ?? true
   const cfg = loadConfig({
@@ -29,7 +30,7 @@ export async function setup(opts: { now?: Date; noteSendDelayMs?: number; demo?:
   seedDemoCalendar(calendar, now)
   const mailer = new FakeMailer()
   const messenger = new FakeMessenger()
-  const deps: Deps = await buildDeps(cfg, { store, calendar, mailer, messenger, transcriber: new FakeTranscriber(), interpreter: new RulesInterpreter(), now: () => now, noteSendDelayMs: opts.noteSendDelayMs ?? 30 })
+  const deps: Deps = await buildDeps(cfg, { store, calendar, mailer, messenger, profiles: opts.profiles, transcriber: new FakeTranscriber(), interpreter: new RulesInterpreter(), now: () => now, noteSendDelayMs: opts.noteSendDelayMs ?? 30 })
   const app = createApp(deps)
   return { cfg, deps, app, store, calendar, mailer, messenger, now }
 }

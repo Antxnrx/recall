@@ -1,5 +1,7 @@
 import type { SameCard, SameCardItem, Store, User } from '../store/types.js'
 import { signToken, verifyToken } from './crypto.js'
+import { firstName, fitBytes } from './text.js'
+import { formatDay } from './timeparse.js'
 import type { RecallBus } from './events.js'
 import type { Interpreter } from './interpreter.js'
 import type { Ledger } from './ledger.js'
@@ -41,6 +43,12 @@ export class SameCards {
       }
     }
     if (!items.length) throw new SameCardError('no commitments to share yet', 'empty')
+    // One open card per person: reopening shows the same card (refreshed until anyone has locked it).
+    const open = (await this.store.listSameCards(userA.id)).find((c) => c.userA === userA.id && c.personId === personId && c.status === 'proposed')
+    if (open) {
+      if (open.lockedAAt || open.lockedBAt || JSON.stringify(open.items) === JSON.stringify(items)) return open
+      return this.store.updateSameCard(open.id, { items })
+    }
     const card = await this.store.createSameCard({ meetingEventId, userA: userA.id, personId, userB: person.linkedUserId, items, status: 'proposed' })
     await this.ledger.append(userA.id, 'samecard.proposed', { cardId: card.id, items: items.length })
     this.bus.emit('samecard.proposed', { cardId: card.id, userA: userA.id, userB: card.userB, personId })
@@ -90,7 +98,43 @@ export class SameCards {
       b: await this.interpreter.followUp({ fromName: nameB, toName: nameA, mine: b, theirs: a }),
     }
     const locked = await this.store.updateSameCard(card.id, { status: 'locked', followUps })
+    await this.adoptPromises(locked)
     this.bus.emit('samecard.locked', { cardId: card.id, userA: card.userA, userB: card.userB, personId: card.personId, followUps })
     return locked
+  }
+
+  /**
+   * A locked card is an agreement: each side's items become promises in that
+   * side's own vault (if not already there), so due-date reminders reach
+   * whoever owes each item — including the other person, when they're on Recall.
+   */
+  private async adoptPromises(card: SameCard) {
+    const sides: { userId: string; personId: string; mine: 'a' | 'b' }[] = [{ userId: card.userA, personId: card.personId, mine: 'a' }]
+    if (card.userB) {
+      const aInB = (await this.store.listPeople(card.userB)).find((p) => p.linkedUserId === card.userA)
+      if (aInB) sides.push({ userId: card.userB, personId: aInB.id, mine: 'b' })
+    }
+    for (const side of sides) {
+      const existing = new Set((await this.store.listCommitments(side.userId, { personId: side.personId })).map((c) => `${c.who}:${key(c.what)}`))
+      for (const item of card.items) {
+        const who = item.owner === side.mine ? 'me' : 'them'
+        if (existing.has(`${who}:${key(item.what)}`)) continue
+        await this.store.createCommitment({ ownerUserId: side.userId, personId: side.personId, who, what: item.what, quote: 'Agreed on a locked Same Card', dueAt: item.dueAt, status: 'open' })
+      }
+    }
+  }
+
+  /** What the wearer's lens shows (G2 text budgets; glyphs the G2 font can draw). */
+  async lensView(card: SameCard, tz: string) {
+    const person = await this.store.getPerson(card.personId)
+    const other = firstName(person?.displayName ?? 'them')
+    const fmt = (i: SameCardItem) => (i.dueAt ? `${i.what} (${formatDay(i.dueAt, tz)})` : i.what)
+    const lines = [
+      ...card.items.filter((i) => i.owner === 'a').slice(0, 3).map((i) => fitBytes(`You: ${fmt(i)}`)),
+      ...card.items.filter((i) => i.owner === 'b').slice(0, 3).map((i) => fitBytes(`${other}: ${fmt(i)}`)),
+    ]
+    const status = card.status === 'locked' ? 'locked' : card.lockedAAt ? 'waiting' : 'open'
+    const footer = status === 'locked' ? 'Locked by both · follow-up in Telegram' : status === 'waiting' ? `Locked · waiting for ${other}` : 'tap: lock · 2× tap: back'
+    return { cardId: card.id, title: fitBytes(`SAME CARD · ${(person?.displayName ?? 'THEM').toUpperCase()}`), lines, status, footer: fitBytes(footer), linked: Boolean(card.userB) }
   }
 }

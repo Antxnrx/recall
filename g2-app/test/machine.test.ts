@@ -81,6 +81,30 @@ describe('state machine', () => {
     expect(r2.effects).toEqual([{ type: 'capture', state: 'listening', captureId: capId }, { type: 'micStart', captureId: capId }])
   })
 
+  it('Same Card on the lens: tap an attendee with promises → card → tap to lock → waiting; 2× back', () => {
+    const card = { cardId: 'sc1', title: 'SAME CARD · SARAH K', lines: ['You: send the audit report (Fri 4 Dec)', 'Sarah: intro to Raj'], status: 'open' as const, footer: 'tap: lock · 2× tap: back', linked: true }
+    const att = run({ name: 'next', meeting }, [g('swipeDown')]).s
+    expect(render(att).footer).toBe('tap: Same Card · hold: note · ↓ next')
+    const open = run(att, [g('click')])
+    expect(open.effects).toEqual([{ type: 'openSameCard', personId: 'p1', eventId: 'ev1' }])
+    const shown = run(open.s, [{ type: 'sameCardLoaded', card }])
+    expect(shown.s).toMatchObject({ name: 'sameCard', index: 0 })
+    expect(render(shown.s)).toEqual({ title: 'SAME CARD · SARAH K', body: 'You: send the audit report (Fri 4 Dec)\nSarah: intro to Raj', footer: 'tap: lock · 2× tap: back' })
+    const lock = run(shown.s, [g('click')])
+    expect(lock.effects).toEqual([{ type: 'lockSameCard', cardId: 'sc1' }])
+    const waiting = run(lock.s, [{ type: 'sameCardLoaded', card: { ...card, status: 'waiting', footer: 'Locked · waiting for Sarah' } }])
+    expect(render(waiting.s).footer).toBe('Locked · waiting for Sarah')
+    expect(run(waiting.s, [g('click')]).effects).toEqual([]) // already locked: tap does nothing
+    expect(run(waiting.s, [g('doubleClick')]).s).toMatchObject({ name: 'attendee', index: 0 })
+  })
+
+  it('Same Card needs a known person with promises', () => {
+    const mira = run({ name: 'attendee', meeting, index: 1 }, [g('click')])
+    expect(mira.effects).toEqual([])
+    expect(mira.s).toMatchObject({ name: 'message', text: 'No promises to share yet' })
+    expect(render({ name: 'attendee', meeting, index: 1 }).footer).toBe('↓ next · ↑ back · hold: add note')
+  })
+
   it('hold-to-talk: release sends audio; double-tap cancels and keeps nothing', () => {
     const start = run({ name: 'next', meeting }, [g('longPress')]).s as Extract<State, { name: 'listening' }>
     const sent = run(start, [g('longPressRelease')])
@@ -150,6 +174,7 @@ describe('rendering fits the G2 display', () => {
     { name: 'processing' },
     { name: 'note', noteId: 'n', lines: ['SAVE ABOUT SARAH K?', 'LayerZero · ships in March', 'You owe: send the audit report (Fri 4 Dec)'] },
     { name: 'message', text: 'Sarah asked: no notes · discarded', secondsLeft: 3 },
+    { name: 'sameCard', meeting: longMeeting, index: 0, card: { cardId: 'c', title: 'SAME CARD · ' + 'X'.repeat(80), lines: Array.from({ length: 6 }, (_, i) => `You: ${'y'.repeat(70)} ${i}`), status: 'waiting', footer: 'Locked · waiting for Sarah', linked: true } },
   ]
   it.each(states.map((s) => [s.name, s] as const))('%s stays within byte budgets', (_n, s) => {
     const v = render(s)
