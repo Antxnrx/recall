@@ -8,6 +8,7 @@ async function pairViaApi(app: Awaited<ReturnType<typeof setup>>['app']) {
   expect(start.code).toMatch(/^[A-Z2-9]{6}$/)
   const before = await (await app.request('/api/pair/status', { headers: { authorization: `Bearer ${start.deviceToken}` } })).json()
   expect(before.paired).toBe(false)
+  expect(await (await app.request('/demo/pending-code')).json()).toEqual({ code: start.code })
   const claim = await app.request('/demo/claim', json({ code: start.code }))
   expect(claim.status).toBe(200)
   const auth = { authorization: `Bearer ${start.deviceToken}` }
@@ -172,6 +173,7 @@ describe('HTTP API — security', () => {
     const cfg = loadConfig({ TOKEN_ENC_KEY: 'a'.repeat(64), LINK_SECRET: 's', INTERNAL_SECRET: 'i' })
     const app = createApp(await buildDeps(cfg, { store: new MemoryStore() }))
     expect((await app.request('/demo/claim', json({ code: 'X' }))).status).toBe(404)
+    expect((await app.request('/demo/pending-code')).status).toBe(404)
     expect((await app.request('/oauth/google/start?state=x')).status).toBe(503)
   })
 

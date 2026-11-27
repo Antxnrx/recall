@@ -93,6 +93,7 @@ export function createApp(d: Deps) {
 
   if (d.cfg.demoMode) {
     // Keyless demo: pair without Telegram. Never mounted in production.
+    app.get('/demo/pending-code', (c) => c.json({ code: d.pairing.lastIssuedCode ?? null }))
     app.post('/demo/claim', async (c) => {
       const { code } = await c.req.json<{ code?: string }>()
       const { user } = await d.pairing.claim(String(code ?? ''), { id: 1, first_name: 'Megh', username: 'megh_demo' })

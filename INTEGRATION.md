@@ -33,11 +33,15 @@ Drive the simulator from a script: `curl -X POST localhost:9898/api/input -d '{"
 
 Tests: `cd backend && npm test` · `cd g2-app && npm test` · production build: `npm run build` in both · package: `cd g2-app && npm run pack`.
 
+**Scripted walkthrough (for the demo video):** with the three processes above running, `cd g2-app && ./scripts/demo-run.sh` pairs automatically (via the demo-only `/demo/pending-code`), then drives next meeting → people → Push 15 → confirm → undo → hold-to-talk note → save → "please don't", saving a lens screenshot at every step. Same run every time.
+
+**CI:** `.github/workflows/ci.yml` runs type-check, tests, build and the eval for the backend, and tests + build for the G2 app, on every push and pull request.
+
 ## Production setup
 
 1. Apply `backend/supabase/migrations/002_recall_v2.sql` in the Supabase SQL editor (idempotent; drops the unused `zone_assignments` table).
 2. Fill `backend/.env` from `backend/.env.example` (secrets, Supabase, Google, Groq, Anthropic).
-3. Deploy the backend to an always-on HTTPS host (Railway / Fly / Render paid tier) and set `PUBLIC_BASE_URL`.
+3. Deploy the backend to an always-on HTTPS host (Railway / Fly / Render paid tier) and set `PUBLIC_BASE_URL`. `backend/Dockerfile` builds a production image (Node 22 alpine, non-root, health check on `/api/health`). Its steps were verified by hand (clean install → build → prune dev deps → start → health check); the image itself wasn't built here (no Docker daemon).
 4. Put that origin in `g2-app/app.json` → `permissions[0].whitelist` and `VITE_API_BASE`, then `npm run pack`.
 5. Google Cloud: Web OAuth client, redirect `…/oauth/google/callback`, Calendar + Gmail APIs, app in **Testing** mode with test users (refresh tokens last ~7 days in Testing).
 

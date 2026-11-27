@@ -25,6 +25,9 @@ const PAIRING_TTL_MS = 10 * 60_000
  * random bearer token (stored hashed).
  */
 export class Pairing {
+  /** Most recent unclaimed code (demo tooling only; never exposed outside DEMO_MODE). */
+  lastIssuedCode?: string
+
   constructor(private store: Store, private google: GoogleAuth, private ledger: Ledger, private bus: RecallBus, private now: () => Date = () => new Date()) {}
 
   async start(): Promise<{ code: string; deviceToken: string; expiresAt: string }> {
@@ -33,6 +36,7 @@ export class Pairing {
     while (await this.store.getDeviceByPairingCode(code)) code = pairingCode()
     const expiresAt = new Date(this.now().getTime() + PAIRING_TTL_MS).toISOString()
     await this.store.createDevice({ tokenHash: sha256Hex(deviceToken), pairingCode: code, pairingExpiresAt: expiresAt })
+    this.lastIssuedCode = code
     return { code, deviceToken, expiresAt }
   }
 
@@ -51,6 +55,7 @@ export class Pairing {
       user = await this.store.createUser({ telegramId: tg.id, telegramUsername: tg.username, displayName, tz: 'UTC', statusToken: randomToken(18) })
     }
     await this.store.updateDevice(device.id, { userId: user.id, pairedAt: this.now().toISOString(), pairingCode: undefined, pairingExpiresAt: undefined })
+    if (this.lastIssuedCode === device.pairingCode) this.lastIssuedCode = undefined
     await this.ledger.append(user.id, 'device.paired', { deviceId: device.id })
     const googleConnectUrl = this.google.connectUrl(user.id)
     this.bus.emit('pairing.claimed', { userId: user.id, telegramId: tg.id, googleConnectUrl })
