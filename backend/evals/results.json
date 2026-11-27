@@ -1,0 +1,21 @@
+{
+  "date": "2026-11-26T17:53:02.330Z",
+  "cases": {
+    "intents": 50,
+    "notes": 10
+  },
+  "results": [
+    {
+      "interpreter": "rules (no keys)",
+      "intentAccuracy": "50/50",
+      "minutesAccuracy": "30/30",
+      "personAccuracy": "10/10",
+      "commitmentPrecision": 1,
+      "commitmentRecall": 1,
+      "unquotedCommitmentsDropped": 0,
+      "medianIntentMs": 0,
+      "medianNoteMs": 0,
+      "misses": []
+    }
+  ]
+}

@@ -197,6 +197,25 @@ Priority: **P0** must be real for submission · **P1** the differentiators · **
 - **Wrap-up on glasses off:** `isWearing` → wrap-up card next time the app opens.
 - **Nod / shake** as an alternative to tap / double tap (never the only path).
 
+### 5.11 For the person across the table (P1 — built in `megh's`)
+
+#### F-90: Glass Status
+- The wearer's QR (and status link) opens a public page showing live capture state: "Mic off", "Listening to <wearer> only", "Processing". Updates live (server-sent events). No account needed.
+- States come from the glasses: `listening` on hold, `processing` on release, `off` when done or cancelled.
+- **Acceptance:** state changes reach the page within ~1 s; the page never shows note content.
+
+#### F-91: Please don't
+- One button on the status page (optional first name). The wearer's lens shows "<name> asked: no notes · discarded" within ~2 s (polled while listening).
+- Server-side: no note can be proposed or confirmed from the active capture or any capture in the next 2 minutes.
+- **Acceptance:** a decline during capture stops the mic and nothing is uploaded; a decline after a note was proposed blocks its confirmation.
+
+#### F-92: Consent ledger
+- Per-user, append-only, SHA-256 hash-chained log of capture start/stop, declines, notes saved/discarded (IDs only), calendar moves/undos and Same Card locks. Append-only enforced by a database trigger.
+- **Acceptance:** `GET /api/ledger` returns the chain and `ok: true`; editing or deleting any entry breaks verification.
+
+#### F-93: One-person judge path
+- A signed link lets "the other person" open and lock a Same Card in a browser without a Telegram account.
+
 ---
 
 ## 6. User stories

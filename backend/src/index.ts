@@ -1,28 +1,25 @@
 import { serve } from '@hono/node-server'
-import { Hono } from 'hono'
-import { cors } from 'hono/cors'
-import { logger } from 'hono/logger'
+import { createApp } from './app.js'
+import { loadConfig } from './config.js'
+import { buildDeps } from './deps.js'
 
-const app = new Hono()
+const cfg = loadConfig()
+const deps = await buildDeps(cfg)
+const app = createApp(deps)
 
-app.use('*', logger())
-app.use('*', cors())
+// Telegram workstream: mount bot/Mini App routes on `app` and subscribe to
+// `deps.bus` events ('pairing.claimed', 'note.saved', 'samecard.locked', …).
 
-app.get('/api/health', (c) => {
-  return c.json({ ok: true, service: 'recall-api', ts: new Date().toISOString() })
+const server = serve({ fetch: app.fetch, port: cfg.port }, () => {
+  console.log(`Recall API on ${cfg.publicBaseUrl} (port ${cfg.port})${cfg.demoMode ? ' · DEMO MODE (fake calendar, no keys)' : ''}`)
+  if (!cfg.demoMode && !deps.google.configured) console.warn('Google OAuth is not configured: set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET')
+  if (!cfg.anthropicApiKey) console.warn('ANTHROPIC_API_KEY not set: using the deterministic interpreter')
 })
 
-// Routes mounted here as milestones progress
-// import people from './routes/people.js'
-// import folders from './routes/folders.js'
-// import voice from './routes/voice.js'
-// import telegram from './routes/telegram.js'
-// app.route('/api/people', people)
-// app.route('/api/folders', folders)
-// app.route('/api/voice', voice)
-// app.route('/api/telegram', telegram)
-
-const port = Number(process.env.PORT) || 3000
-console.log(`Recall API running on http://localhost:${port}`)
-
-serve({ fetch: app.fetch, port })
+async function shutdown() {
+  await deps.meetings.flushQueuedNotes()
+  server.close()
+  process.exit(0)
+}
+process.on('SIGTERM', () => void shutdown())
+process.on('SIGINT', () => void shutdown())
