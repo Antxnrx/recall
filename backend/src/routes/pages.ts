@@ -19,7 +19,7 @@ h1{font-size:20px;margin:0}p{margin:6px 0;color:var(--muted)}
 .processing .dot{background:var(--warn)}
 @keyframes pulse{50%{box-shadow:0 0 0 11px color-mix(in srgb,var(--accent) 5%,transparent)}}
 button{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-weight:600;cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:#04120a}
+button.primary,a.primary{background:var(--accent);border-color:var(--accent);color:#04120a;font-weight:600}
 input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;margin:10px 0}
 ul{padding-left:18px;margin:8px 0}li{margin:4px 0}.small{font-size:13px}.ok{color:var(--accent);font-weight:600}
 `
@@ -28,7 +28,7 @@ function page(title: string, body: string, script = ''): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${BASE_CSS}</style></head><body><main>${body}</main>${script ? `<script>${script}</script>` : ''}</body></html>`
 }
 
-export function glassStatusPage(token: string, wearer: string): string {
+export function glassStatusPage(token: string, wearer: string, connectUrl?: string): string {
   const t = JSON.stringify(token)
   return page(
     `${wearer}'s glasses`,
@@ -38,6 +38,7 @@ export function glassStatusPage(token: string, wearer: string): string {
 <div class="card"><h1>Prefer not to be noted?</h1><p>${esc(wearer)} will see your request on their glasses, and nothing captured in the next 2 minutes can be saved.</p>
 <input id="name" maxlength="40" placeholder="Your first name (optional)" autocomplete="given-name">
 <button class="primary" id="decline">Please don't note me</button><p id="msg" class="ok" hidden></p></div>
+${connectUrl ? `<div class="card"><h1>Met ${esc(wearer)}?</h1><p>Connect on Telegram. Any note ${esc(wearer)} saves about you comes to you first: approve it, correct it, or delete it.</p><a class="primary" style="display:block;text-align:center;text-decoration:none;padding:12px;border-radius:10px" href="${esc(connectUrl)}">Connect on Telegram</a></div>` : ''}
 <p class="small">Every capture and request is recorded in a tamper-evident consent log. Powered by Recall.</p>`,
     `const T=${t};const L={off:'Mic off',listening:'Listening to ${esc(wearer).replace(/'/g, "\\'")} only',processing:'Processing ${esc(wearer).replace(/'/g, "\\'")}\\u2019s note'};
 function render(v){const c=document.getElementById('card');c.className='card '+v.state;document.getElementById('label').textContent=L[v.state]||v.state;

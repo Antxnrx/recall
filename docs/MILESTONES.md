@@ -2,7 +2,7 @@
 
 Living tracker. Updated after every meaningful commit.
 Status key: ✅ Done · 🔄 In Progress · ⏳ Pending · ❌ Blocked
-Owner key: **A** = Anton · **M** = Megh
+Owner key: **A** = Anton · **M** = Megh. **27 Nov:** Megh now builds the whole product; Anton restyles the Mini App UI only (contract: `DEVELOPING.md` → Mini App API).
 
 ---
 
@@ -31,8 +31,8 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 | Repo + docs v1 (PRD, TRD, BRD, Milestones) | A | ✅ | `ad31a0c` |
 | Backend + Telegram app scaffolded, Supabase schema v1 deployed | A | ✅ | `c2bb5c6` |
 | Docs v2 (Recall × meeting moments, consent layer) | M | ✅ | this commit |
-| Migration `002_recall_v2.sql` applied (TRD §5.5) | A | ⏳ | — |
-| `TELEGRAM_BOT_TOKEN`, webhook secret → `backend/.env` | A | ⏳ | — |
+| Migrations `000_base` → `002_recall_v2` → `003_recall_v3` written; applied at deploy | M | 🔄 | `megh's` |
+| `TELEGRAM_BOT_TOKEN`, webhook secret → `backend/.env` (at deploy) | M | ⏳ | — |
 | `SUPABASE_SERVICE_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY` → `backend/.env` | M | ⏳ | — |
 | Google Cloud project (Testing mode), Calendar + Gmail APIs, OAuth client, test users | M | ⏳ | — |
 | Backend deployed to a public HTTPS origin; `/api/health` → 200 | M | ⏳ | — |
@@ -59,11 +59,11 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 ### Anton
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Bot `/start` + Mini App launch button | A | ⏳ | — |
-| Bot `/pair CODE` → link device → **Connect Google Calendar** button | A | ⏳ | — |
-| Connect code + `/start <code>` QR connect → create both cards → today's folder | A | ⏳ | — |
-| Mini App skeleton: Home (folders), Folder (player cards), Person sheet, My QR | A | ⏳ | — |
-| `initData` HMAC middleware | A | ⏳ | — |
+| Bot `/start` + Mini App launch button (menu button set on boot) | M | ✅ | `megh's` |
+| Bot `/pair CODE` → link device → **Connect Google Calendar** button | M | ✅ | `megh's` |
+| Connect code + `/start <code>` QR connect → create both cards → today's folder | M | ✅ | `megh's` |
+| Mini App: Home (folders + search), Folder (player cards), Person sheet, My QR — wired to the API | M | ✅ | `megh's` |
+| `initData` HMAC middleware | M | ✅ | `megh's` |
 
 **Go/No-Go:** **Tap "Push 15" in the simulator moves a real Google Calendar event; Undo restores it. Scanning the QR creates a card in the Mini App.**
 
@@ -86,11 +86,11 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 ### Anton
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Receipt message with Approve · Edit · Delete | A | ⏳ | — |
-| Receipt Mini App view (edit form); hard delete | A | ⏳ | — |
-| Consent status on notes (✓ ✎ ○) in Person sheet | A | ⏳ | — |
-| Same Card Mini App view + Lock | A | ⏳ | — |
-| Follow-up delivery with Share button after both lock | A | ⏳ | — |
+| Receipt message with Approve · Edit · Delete (two-step delete) | M | ✅ | `megh's` |
+| Receipt Mini App view (edit form); hard delete | M | ✅ | `megh's` |
+| Consent status on notes in Person sheet (and ● ○ (edited) on the lens) | M | ✅ | `megh's` |
+| Same Card Mini App view + Lock (and Lock button in chat) | M | ✅ | `megh's` |
+| Follow-up delivery with Share button after both lock | M | ✅ | `megh's` |
 
 **Go/No-Go:** golden path works end to end without manual steps.
 
@@ -105,7 +105,7 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 | Same Card counterpart web page `/l/:token` (one-person judge path, signed link) | M | ✅ | `megh's` |
 | Conflict-aware late options + etag-protected writes + read-back | M | ✅ | `megh's` |
 | Supabase store + migration `backend/supabase/migrations/002_recall_v2.sql` | M | ✅ written, ⏳ apply | `megh's` |
-| Integration guide for the Telegram workstream (`INTEGRATION.md`) | M | ✅ | `megh's` |
+| Developer + deploy guide, Mini App API contract (`DEVELOPING.md`) | M | ✅ | `megh's` |
 
 ### Mini App static UI (from `anton/telegram`, merged)
 | Task | Owner | Status | Last commit |
@@ -114,16 +114,26 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 | Home folder grid, Folder view with role chips, inline rename, merge selection + flow | A | ✅ | `8d31f07` |
 | Haptics, Telegram theme, mock-data fallback | A | ✅ | `00ab58d` |
 
+### Added 27 Nov (`megh's`)
+| Task | Owner | Status | Last commit |
+|---|---|---|---|
+| "Who remembers me" + "Forget me" (hard-deletes everything one person keeps about you) | M | ✅ | `megh's` |
+| Glass Status page: "Connect on Telegram" (QR = status + connect) | M | ✅ | `megh's` |
+| Lens glyph audit: ✓ ✎ ✗ don't render on G2 → ● ○ (edited); test guards every lens string | M | ✅ | `megh's` |
+| One Docker image (API + bot + Mini App), CI builds and boots it | M | ✅ | `megh's` |
+| Store contract test (memory always; Supabase when given a project) | M | ✅ | `megh's` |
+| Mini App UI restyle against the API contract | A | ⏳ | — |
+
 ## M3 — Vault + nudges (28 Nov)
 
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
-| Folder rename (long press); role filter chips | A | ⏳ | — |
-| Search across names, companies, topics, notes | A | ⏳ | — |
-| T-10 nudge from the bot | A | ⏳ | — |
-| Telegram haptics + theme variables | A | ⏳ | — |
-| Loading / empty / error states | A | ⏳ | — |
-| Seed data (6 people, 2 folders, 1 locked Same Card) | A | ⏳ | — |
+| Folder rename; role filter chips; role picker on the card | M | ✅ | `megh's` |
+| Search across names, companies, topics, notes | M | ✅ | `megh's` |
+| T-10 nudge from the bot + due-soon promise reminders with Done | M | ✅ | `megh's` |
+| Telegram haptics + back button | M | ✅ | `megh's` |
+| Loading / empty / error states | M | ✅ | `megh's` |
+| Seed data (6 people, 2 folders, 1 locked Same Card, a connected second user) | M | ✅ | `megh's` |
 
 ---
 
@@ -132,7 +142,7 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
 | Unit tests: time parser, organiser branch, undo, no destructive calls | M | ✅ | `megh's` |
-| Unit tests: wearer-only filter, receipt hard delete, Same Card lock rules | M + A | 🔄 | wearer-only + Same Card ✅ (`megh's`); receipt delete is Anton's |
+| Unit tests: wearer-only filter, receipt hard delete, Same Card lock rules | M | ✅ | `megh's` |
 | SDK page-limit validation + app.json lint | M | ✅ | `megh's` |
 | Intent eval (50) · extraction eval (10) · latency | M | ✅ | `megh's` (rules engine; Claude run pending a key) |
 | No-keys demo mode (seeded calendar + people) | M | ✅ | `megh's` |
@@ -146,7 +156,7 @@ Two parallel workstreams. Each person owns one surface end-to-end.
 | Task | Owner | Status | Last commit |
 |---|---|---|---|
 | Pit crew: `/cue` → lens card → ✓ (for the live Demo Day pitch) | A + M | ⏳ | — |
-| Folder merge (logic, no animation) | A | ⏳ | — |
+| Folder merge | M | ✅ | `megh's` |
 | Nod/shake as alternative confirm (labelled replayed IMU) | M | ⏳ | — |
 | "Met ✓" on TON testnet (opt-in, hash only) | A | ⏳ | — |
 

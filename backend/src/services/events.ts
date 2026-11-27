@@ -15,6 +15,10 @@ export interface RecallEvents {
   'glass.declined': { userId: string; byName: string; captureId?: string }
   /** Both sides locked a Same Card. Bot: deliver each follow-up draft with a Share button. */
   'samecard.locked': { cardId: string; userA: string; userB?: string; personId: string; followUps: { a: string; b: string } }
+  /** Someone scanned a user's QR and tapped Start: both now have each other's card. */
+  'connect.made': { ownerId: string; scannerId: string }
+  /** A Same Card was proposed. Bot: if the other side is a Recall user, ask them to lock it. */
+  'samecard.proposed': { cardId: string; userA: string; userB?: string; personId: string }
   /** A late note was sent to an organiser. */
   'late.sent': { userId: string; eventId: string; to: string }
 }

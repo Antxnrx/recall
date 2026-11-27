@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import WebApp from '@twa-dev/sdk'
+import { haptic } from '../lib/tg'
 import { api } from '../lib/api'
 import type { Folder } from '../types'
 
@@ -18,14 +18,14 @@ export default function MergeFlow({ selectedIds, folders, onMerge, onCancel }: P
   const selected = folders.filter(f => selectedIds.includes(f.id))
 
   const handleNext = () => {
-    WebApp.HapticFeedback.impactOccurred('medium')
+    haptic.press()
     setStep('naming')
   }
 
   const handleMerge = async () => {
     if (!name.trim()) { setError('Enter a name'); return }
     setStep('merging')
-    WebApp.HapticFeedback.notificationOccurred('success')
+    haptic.ok()
     try {
       const merged = await api.folders.merge(selectedIds, name.trim())
       onMerge(merged)

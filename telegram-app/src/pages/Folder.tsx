@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import WebApp from '@twa-dev/sdk'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { api } from '../lib/api'
+import { dateRange } from '../lib/format'
+import { haptic, inTelegram, useBack } from '../lib/tg'
 import type { Folder, PersonDetail, RoleBadge } from '../types'
 import { BADGE_CONFIG } from '../lib/badges'
 import PlayerCard from '../components/PlayerCard'
@@ -21,11 +22,11 @@ export default function FolderPage() {
   const [renaming, setRenaming] = useState(false)
   const [newName, setNewName] = useState('')
 
+  useBack()
+  // Deep link or reload: fetch the folder (fresh people and notes every time).
   useEffect(() => {
-    WebApp.BackButton.show()
-    WebApp.BackButton.onClick(() => navigate(-1))
-    return () => WebApp.BackButton.hide()
-  }, [navigate])
+    api.folders.list().then((all) => setFolder(all.find((f) => f.id === id) ?? null)).catch(() => undefined)
+  }, [id])
 
   if (!folder) return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
@@ -37,7 +38,7 @@ export default function FolderPage() {
   const filtered = filter ? folder.people.filter(p => p.role_badge === filter) : folder.people
 
   async function handleOpenCard(personId: string) {
-    WebApp.HapticFeedback.impactOccurred('light')
+    haptic.tap()
     const detail = await api.people.get(personId)
     setSelected(detail)
     setDetailOpen(true)
@@ -48,19 +49,14 @@ export default function FolderPage() {
     const updated = await api.folders.rename(folder!.id, newName.trim())
     setFolder(f => f ? { ...f, name: updated.name } : f)
     setRenaming(false)
-    WebApp.HapticFeedback.notificationOccurred('success')
-  }
-
-  function formatDateRange(start: string, end: string) {
-    const s = new Date(start), e = new Date(end)
-    const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-    return s.toDateString() === e.toDateString() ? fmt(s) : `${fmt(s)} – ${fmt(e)}`
+    haptic.ok()
   }
 
   return (
     <div style={{ minHeight: '100vh', background: '#1c1c1e', paddingBottom: 32 }}>
       {/* Header */}
       <div style={{ padding: '16px 20px 12px' }}>
+        {!inTelegram() && <button aria-label="Back" onClick={() => navigate(-1)} style={{ background: 'none', border: 'none', color: '#0a84ff', fontSize: 15, padding: '0 0 8px', cursor: 'pointer' }}>‹ Back</button>}
         {renaming ? (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input
@@ -85,11 +81,11 @@ export default function FolderPage() {
                 {folder.name}
               </h2>
               <p style={{ margin: '3px 0 0', fontSize: 13, color: '#636366' }}>
-                {formatDateRange(folder.date_start, folder.date_end)} · {folder.people.length} people
+                {dateRange(folder.date_start, folder.date_end)} · {folder.people.length} people
               </p>
             </div>
             <button
-              onClick={() => { setRenaming(true); setNewName(folder.name); WebApp.HapticFeedback.impactOccurred('light') }}
+              onClick={() => { setRenaming(true); setNewName(folder.name); haptic.tap() }}
               style={{ padding: '6px 12px', background: '#2c2c2e', color: '#8e8e93', border: 'none', borderRadius: 10, fontSize: 13, cursor: 'pointer', marginTop: 2 }}
             >
               Rename
@@ -119,7 +115,7 @@ export default function FolderPage() {
             return (
               <button
                 key={role}
-                onClick={() => { setFilter(active ? null : role); WebApp.HapticFeedback.selectionChanged() }}
+                onClick={() => { setFilter(active ? null : role); haptic.select() }}
                 style={{
                   padding: '5px 14px', borderRadius: 20, border: 'none',
                   background: active ? b.color : '#2c2c2e',
@@ -136,16 +132,16 @@ export default function FolderPage() {
       )}
 
       {/* Card grid */}
-      <div style={{ padding: '0 16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div style={{ padding: '0 16px', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
         {filtered.length === 0 ? (
           <div style={{ gridColumn: '1/-1', padding: '40px 0', textAlign: 'center' }}>
-            <div style={{ fontSize: 14, color: '#636366' }}>No {filter} in this memory</div>
+            <div style={{ fontSize: 14, color: '#636366' }}>No {filter} on this day</div>
           </div>
         ) : (
           filtered.map(person => (
             <PlayerCard
               key={person.id}
-              person={person as PersonDetail}
+              person={person}
               onClick={() => handleOpenCard(person.id)}
             />
           ))
@@ -156,7 +152,10 @@ export default function FolderPage() {
         person={selected}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
-        onAssignZone={(personId) => api.zones.assign(0, personId)}
+        onChange={(p) => {
+          setSelected(p)
+          setFolder((f) => (f ? { ...f, people: f.people.map((x) => (x.id === p.id ? p : x)) } : f))
+        }}
       />
     </div>
   )

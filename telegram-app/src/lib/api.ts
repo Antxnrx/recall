@@ -1,63 +1,69 @@
-import type { Folder, Person, PersonDetail } from '../types'
-import { mockFolders, mockPeople } from './mock'
+import type { Folder, Me, Person, PersonDetail, Receipt, RemembersMe, RoleBadge, SameCard } from '../types'
 
-const API_URL = import.meta.env.VITE_API_URL
-const USE_MOCK = !API_URL
+// Same origin by default (the backend serves the Mini App at /app/).
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
-function getInitData(): string {
-  try {
-    return window.Telegram?.WebApp?.initData || ''
-  } catch {
-    return ''
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
   }
 }
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+/**
+ * Telegram's signed initData proves who is using the app. Outside Telegram
+ * (a plain browser against a DEMO_MODE backend) "?demo=2" picks a demo user;
+ * the default is Megh (1).
+ */
+export function authHeader(initData: string | undefined, search: string): string {
+  if (initData) return initData
+  const demo = new URLSearchParams(search).get('demo') ?? sessionStorage.getItem('recall.demo') ?? '1'
+  sessionStorage.setItem('recall.demo', demo)
+  return `demo:${/^\d+$/.test(demo) ? demo : '1'}`
+}
+
+async function request<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
-    ...options,
+    method: init?.method ?? 'GET',
     headers: {
-      'Content-Type': 'application/json',
-      'x-telegram-init-data': getInitData(),
-      ...options?.headers,
+      'content-type': 'application/json',
+      'x-telegram-init-data': authHeader(window.Telegram?.WebApp?.initData, window.location.search),
     },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   })
-  if (!res.ok) throw new Error(`API error ${res.status}`)
-  return res.json()
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `Request failed (${res.status})`, res.status)
+  return data as T
 }
 
 export const api = {
+  me: () => request<Me>('/api/app/me'),
   folders: {
-    list: (): Promise<Folder[]> =>
-      USE_MOCK ? Promise.resolve(mockFolders) : request('/api/folders'),
-
-    rename: (id: string, name: string): Promise<Folder> =>
-      USE_MOCK
-        ? Promise.resolve({ ...mockFolders.find(f => f.id === id)!, name })
-        : request(`/api/folders/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
-
-    merge: (ids: string[], name: string): Promise<Folder> =>
-      USE_MOCK
-        ? Promise.resolve({ ...mockFolders[0], id: 'merged', name, people: mockPeople })
-        : request('/api/folders/merge', { method: 'POST', body: JSON.stringify({ folder_ids: ids, name }) }),
+    list: () => request<Folder[]>('/api/app/folders'),
+    rename: (id: string, name: string) => request<{ id: string; name: string }>(`/api/app/folders/${id}`, { method: 'PATCH', body: { name } }),
+    merge: (ids: string[], name: string) => request<Folder>('/api/app/folders/merge', { method: 'POST', body: { folder_ids: ids, name } }),
   },
-
   people: {
-    list: (): Promise<Person[]> =>
-      USE_MOCK ? Promise.resolve(mockPeople) : request('/api/people'),
-
-    get: (id: string): Promise<PersonDetail> =>
-      USE_MOCK
-        ? Promise.resolve(mockPeople.find(p => p.id === id) as PersonDetail)
-        : request(`/api/people/${id}`),
+    search: (q: string) => request<Person[]>(`/api/app/people?q=${encodeURIComponent(q)}`),
+    get: (id: string) => request<PersonDetail>(`/api/app/people/${id}`),
+    setRole: (id: string, role: RoleBadge) => request<PersonDetail>(`/api/app/people/${id}`, { method: 'PATCH', body: { role_badge: role } }),
+    proposeSameCard: (id: string) => request<SameCard>(`/api/app/people/${id}/same-card`, { method: 'POST' }),
   },
-
-  telegram: {
-    sync: (): Promise<{ synced: number }> =>
-      USE_MOCK ? Promise.resolve({ synced: 4 }) : request('/api/telegram/sync', { method: 'POST' }),
+  commitments: {
+    setStatus: (id: string, status: 'open' | 'done' | 'dropped') => request<{ id: string; status: string }>(`/api/app/commitments/${id}`, { method: 'PATCH', body: { status } }),
   },
-
-  zones: {
-    assign: (zone_index: number, person_id: string): Promise<void> =>
-      USE_MOCK ? Promise.resolve() : request('/api/zones', { method: 'POST', body: JSON.stringify({ zone_index, person_id }) }),
+  sameCards: {
+    list: () => request<SameCard[]>('/api/app/same-cards'),
+    get: (id: string) => request<SameCard>(`/api/app/same-cards/${id}`),
+    lock: (id: string) => request<SameCard>(`/api/app/same-cards/${id}/lock`, { method: 'POST' }),
+  },
+  receipts: {
+    get: (id: string) => request<Receipt>(`/api/app/receipts/${id}`),
+    approve: (id: string) => request<Receipt>(`/api/app/receipts/${id}/approve`, { method: 'POST' }),
+    edit: (id: string, content: string) => request<Receipt>(`/api/app/receipts/${id}/edit`, { method: 'POST', body: { content } }),
+    remove: (id: string) => request<Receipt>(`/api/app/receipts/${id}/delete`, { method: 'POST' }),
+  },
+  remembersMe: {
+    list: () => request<RemembersMe[]>('/api/app/remembers-me'),
+    forget: (personId: string) => request<{ removed: number }>(`/api/app/remembers-me/${personId}/forget`, { method: 'POST' }),
   },
 }

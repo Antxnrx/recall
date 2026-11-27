@@ -1,9 +1,10 @@
 import { BADGE_CONFIG } from '../lib/badges'
+import { STATUS } from '../lib/format'
 import type { Person } from '../types'
 import Avatar from './Avatar'
 
 interface Props {
-  person: Person & { latest_memory?: string }
+  person: Person
   onClick?: () => void
   selected?: boolean
 }
@@ -24,6 +25,7 @@ export default function PlayerCard({ person, onClick, selected }: Props) {
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
+        minWidth: 0,
         WebkitTapHighlightColor: 'transparent',
       }}
     >
@@ -53,7 +55,10 @@ export default function PlayerCard({ person, onClick, selected }: Props) {
         }}>
           {badge.icon} {person.role_badge}
         </span>
-        <span style={{ fontSize: 11, color: '#636366' }}>Lv {person.level}</span>
+        {person.linked && <span title="Connected: notes go to them as receipts" style={{ fontSize: 11, color: '#30d158' }}>🤝</span>}
+        {person.open_you_owe + person.open_they_owe > 0 && (
+          <span style={{ fontSize: 11, color: '#636366' }}>{person.open_you_owe + person.open_they_owe} open</span>
+        )}
       </div>
 
       {/* Topics */}
@@ -80,6 +85,7 @@ export default function PlayerCard({ person, onClick, selected }: Props) {
           borderTop: '1px solid rgba(255,255,255,0.05)',
           paddingTop: 8,
         }}>
+          {person.latest_status && <span style={{ color: STATUS[person.latest_status].color, fontStyle: 'normal' }}>{STATUS[person.latest_status].icon} </span>}
           "{person.latest_memory}"
         </div>
       )}

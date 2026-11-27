@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { CalendarProvider } from '../providers/calendar.js'
 import type { Person, Store, User } from '../store/types.js'
-import type { RecallBus } from './events.js'
+import type { RecallBus, RecallEvents } from './events.js'
 import type { Glass } from './glass.js'
 import type { Interpreter, NoteExtraction } from './interpreter.js'
 import type { Ledger } from './ledger.js'
@@ -19,6 +19,7 @@ export interface ProposedNote {
   company?: string
   roleBadge?: string
   content: string
+  topics: string[]
   commitments: { who: 'me' | 'them'; what: string; quote: string; dueAt?: string }[]
   dropped: number
   expiresAt: number
@@ -43,8 +44,14 @@ export function validateCommitments(transcript: string, commitments: NoteExtract
   return { kept, dropped: commitments.length - kept.length }
 }
 
+export type NoteSavedHook = (e: RecallEvents['note.saved']) => Promise<unknown>
+
 export class Notes {
   private proposed = new Map<string, ProposedNote>()
+  /** Awaited after a save (receipts). Hooks must not throw. */
+  readonly afterSave: NoteSavedHook[] = []
+  /** Called when a note creates a new person (filing into today's folder). */
+  onNewPerson?: (user: User, person: Person) => Promise<unknown>
 
   constructor(
     private store: Store,
@@ -97,6 +104,7 @@ export class Notes {
       company: ext.company ?? undefined,
       roleBadge: ext.role_badge ?? undefined,
       content: fitBytes(content, 200),
+      topics: ext.topics.map((t) => fitBytes(t, 40)).slice(0, 5),
       commitments: kept.map((c) => ({ who: c.who, what: c.what, quote: c.quote, dueAt: c.due_text ? parseWhen(c.due_text, this.now(), user.tz)?.toISOString() : undefined })),
       dropped,
       expiresAt: this.now().getTime() + 10 * 60_000,
@@ -124,6 +132,8 @@ export class Notes {
     }
     this.proposed.delete(noteId)
     let person = note.personId ? await this.store.getPerson(note.personId) : undefined
+    // Learn the calendar email of a QR-connected person the first time they're noted in a meeting.
+    if (person && !person.email && note.personEmail) person = await this.store.updatePerson(person.id, { email: note.personEmail })
     if (!person) {
       person = await this.store.createPerson({
         ownerUserId: user.id,
@@ -133,15 +143,18 @@ export class Notes {
         roleBadge: note.roleBadge,
         connectedVia: note.eventId ? 'calendar' : 'voice',
       })
+      await this.onNewPerson?.(user, person)
     }
     // Profile notes about someone who can't see them stay private to the wearer;
     // for linked (consenting) people they go out as a receipt and start "pending".
-    const memory = await this.store.createMemory({ ownerUserId: user.id, personId: person.id, eventId: note.eventId, content: note.content, topics: [], consentStatus: person.linkedUserId ? 'pending' : 'private' })
+    const memory = await this.store.createMemory({ ownerUserId: user.id, personId: person.id, eventId: note.eventId, content: note.content, topics: note.topics, consentStatus: person.linkedUserId ? 'pending' : 'private' })
     for (const c of note.commitments) {
-      await this.store.createCommitment({ ownerUserId: user.id, personId: person.id, eventId: note.eventId, who: c.who, what: c.what, quote: c.quote, dueAt: c.dueAt, status: 'open' })
+      await this.store.createCommitment({ ownerUserId: user.id, personId: person.id, memoryId: memory.id, eventId: note.eventId, who: c.who, what: c.what, quote: c.quote, dueAt: c.dueAt, status: 'open' })
     }
     await this.ledger.append(user.id, 'note.saved', { memoryId: memory.id, personId: person.id, captureId: note.captureId, commitments: note.commitments.length })
-    this.bus.emit('note.saved', { userId: user.id, personId: person.id, memoryId: memory.id, content: memory.content, commitments: note.commitments.map(({ who, what, dueAt }) => ({ who, what, dueAt })) })
+    const saved: RecallEvents['note.saved'] = { userId: user.id, personId: person.id, memoryId: memory.id, content: memory.content, commitments: note.commitments.map(({ who, what, dueAt }) => ({ who, what, dueAt })) }
+    for (const hook of this.afterSave) await hook(saved).catch((err) => console.warn('[notes] afterSave hook failed', (err as Error).message))
+    this.bus.emit('note.saved', saved)
     return { person, memory, commitments: note.commitments.length }
   }
 

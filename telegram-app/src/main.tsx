@@ -4,11 +4,15 @@ import WebApp from '@twa-dev/sdk'
 import App from './App.tsx'
 import './index.css'
 
-WebApp.ready()
-WebApp.expand()
+try {
+  WebApp.ready()
+  WebApp.expand()
+} catch {
+  /* outside Telegram (demo in a browser) */
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
-  </StrictMode>
+  </StrictMode>,
 )

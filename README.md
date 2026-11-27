@@ -45,23 +45,32 @@ Full analysis in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ---
 
-## Built so far (`megh's` branch)
+## Built
 
-The G2 app and the backend are built, tested and running end to end in Even's official simulator against a keyless demo backend. Setup, routes and integration points: **[INTEGRATION.md](INTEGRATION.md)**.
+Everything runs end to end: the G2 app in Even's official simulator, the Telegram bot, the Mini App, and the backend — with no keys at all in demo mode. How to run, deploy and change it: **[DEVELOPING.md](DEVELOPING.md)**.
+
+**On the lens** (`evenhub-simulator` 0.9.5, driven by `g2-app/scripts/demo-run.sh`)
 
 | Running late | Confirm → undo | Wearer-only note | Card after the note | Someone said "please don't" |
 |---|---|---|---|---|
-| ![late](docs/screenshots/04-late.png) | ![undo](docs/screenshots/06-undo.png) | ![note](docs/screenshots/09-note.png) | ![card](docs/screenshots/13-attendee-after-note.png) | ![declined](docs/screenshots/11-declined.png) |
+| ![late](docs/screenshots/lens/04-late.png) | ![moved](docs/screenshots/lens/06-moved.png) | ![note](docs/screenshots/lens/09-note.png) | ![card](docs/screenshots/lens/11-card-after-note.png) | ![declined](docs/screenshots/lens/12-declined.png) |
 
-All screens: [`docs/screenshots/`](docs/screenshots) (captured with `evenhub-simulator` 0.9.5 via its automation API).
+**In Telegram** (Mini App, 390×844)
+
+| Your people by day | Card: notes with consent, promises | Sarah's receipt: approve / correct / delete | Who remembers me | Same Card | QR → Glass Status |
+|---|---|---|---|---|---|
+| ![home](docs/screenshots/miniapp/01-home.png) | ![person](docs/screenshots/miniapp/03-person.png) | ![receipt](docs/screenshots/miniapp/04-receipt.png) | ![remembers](docs/screenshots/miniapp/06-who-remembers-me.png) | ![same card](docs/screenshots/miniapp/07-same-card.png) | ![status](docs/screenshots/miniapp/09-glass-status-page.png) |
+
+**The consent loop, verified end to end:** a note dictated on the (simulated) glasses about Sarah → Sarah's Telegram gets the receipt (Approve · Edit · Delete) → she corrects it in the Mini App → Megh gets "Sarah corrected your note" → the lens card shows her corrected text marked *(edited)*.
 
 | Check | Result |
 |---|---|
-| Backend tests (`cd backend && npm test`) | **46 passing**: calendar move with etag + read-back + exact undo, late note held 8 s then sent (or cancelled), organiser branch, quote-backed commitments, Glass Status + decline blocking notes server-side, Same Card both-side lock, signed links, hash-chain tamper detection, auth / internal secret / rate limits / HTML escaping, "never deletes events" |
-| G2 tests (`cd g2-app && npm test`) | **29 passing**: every screen flow, byte limits on every screen, layout passes the SDK's own `validateEvenHubPageContainer`, wearer-only audio policy |
+| Backend (`cd backend && npm test`) | **68 passing**: calendar move with etag + read-back + exact undo; late note held then sent or cancelled; organiser branch; quote-backed commitments; Glass Status + "please don't" blocks notes server-side; QR connect (both cards, today's folder, idempotent); receipts approve / edit / **hard delete** (nothing left anywhere) and only the subject can act; "who remembers me" + "forget me"; vault folders, merge, search, roles, promises; Same Card proposed → both lock → follow-ups with Share; T-10 and due-soon nudges sent once; bot commands and buttons (through grammY with a stubbed Telegram API); webhook secret; Telegram initData HMAC (tamper, wrong bot, stale); store contract (also runs against Supabase when given a project) |
+| G2 (`cd g2-app && npm test`) | **42 passing**: every screen flow, byte limits, SDK `validateEvenHubPageContainer`, wearer-only audio, and **every lens string uses only glyphs the G2 font draws** (✓ ✎ ✗ render as nothing — found in the simulator) |
+| Mini App (`cd telegram-app && npm test`) | 4 passing + `tsc` + Vite build; driven in headless Chrome for the screenshots above |
 | Interpreter eval (`npm run eval`) | Rules engine (no keys): 50/50 commands, 30/30 minute values, 10/10 people, commitment precision 1.00 / recall 1.00. Author-written set (not independent); Claude scores get added when `ANTHROPIC_API_KEY` is set |
-| Build | Backend `tsc` clean; G2 `tsc` + Vite clean; `evenhub pack` → `recall.ehpk` 40.8 KB (min Even app 2.2.10) |
-| Not yet verified | Real Supabase, Google, Groq, Claude (no keys here); G2 hardware |
+| Build | One Docker image (API + bot + Mini App); CI builds it and boots it. `evenhub pack` → `recall.ehpk` |
+| Not yet verified | Real Telegram bot, Google, Supabase, Groq, Claude (need your keys); G2 hardware |
 
 ## Tracks
 

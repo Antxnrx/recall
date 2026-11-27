@@ -23,6 +23,17 @@ export interface Config {
   lookaheadMinutes: number
   /** Allowed CORS origins ("*" for any). */
   corsOrigins: string[]
+  telegram: {
+    /** Bot token from @BotFather. Without it the bot is off and messages go to an in-memory outbox. */
+    botToken?: string
+    botUsername: string
+    /** Webhook mode when set (and PUBLIC_BASE_URL is https); long polling otherwise. */
+    webhookSecret?: string
+  }
+  /** Where the Mini App is served (must be https for Telegram). */
+  miniAppUrl: string
+  /** Built Mini App files served at /app/ (telegram-app/dist). */
+  miniAppDir: string
 }
 
 function parseKey(raw: string | undefined, name: string, demo: boolean): Buffer {
@@ -67,5 +78,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     undoWindowMs: Number(env.UNDO_WINDOW_MS) || 60_000,
     lookaheadMinutes: Number(env.LOOKAHEAD_MINUTES) || 60,
     corsOrigins: (env.CORS_ORIGINS || '*').split(',').map((s) => s.trim()).filter(Boolean),
+    telegram: {
+      botToken: env.TELEGRAM_BOT_TOKEN || undefined,
+      botUsername: (env.TELEGRAM_BOT_USERNAME || 'recallg2_bot').replace(/^@/, ''),
+      webhookSecret: env.TELEGRAM_WEBHOOK_SECRET || undefined,
+    },
+    miniAppUrl: env.MINIAPP_URL || `${publicBaseUrl}/app/`,
+    miniAppDir: env.MINIAPP_DIR || '../telegram-app/dist',
   }
 }

@@ -1,0 +1,75 @@
+import type { Person, Store, User } from '../store/types.js'
+import type { RecallBus } from './events.js'
+import type { Ledger } from './ledger.js'
+import { ensureTelegramUser, type TelegramIdentity } from './users.js'
+import type { Vault } from './vault.js'
+
+export class ConnectError extends Error {
+  constructor(message: string, readonly code: 'invalid_code' | 'self') {
+    super(message)
+  }
+}
+
+/** Start-parameter prefix for connect links: t.me/<bot>?start=c_<code>. */
+export const CONNECT_PREFIX = 'c_'
+
+/**
+ * QR connect. Scanning someone's Recall QR and tapping Start in the bot is the
+ * consent step: both people get a card in each other's vault (filed in today's
+ * folder), and from then on notes about either of them go out as receipts.
+ */
+export class Connect {
+  constructor(
+    private store: Store,
+    private vault: Vault,
+    private ledger: Ledger,
+    private bus: RecallBus,
+    private botUsername: string,
+  ) {}
+
+  link(user: User) {
+    return `https://t.me/${this.botUsername}?start=${CONNECT_PREFIX}${user.connectCode}`
+  }
+
+  async connect(scannerTg: TelegramIdentity, code: string) {
+    const owner = await this.store.getUserByConnectCode(code)
+    if (!owner) throw new ConnectError('this connect code is not valid', 'invalid_code')
+    const { user: scanner } = await ensureTelegramUser(this.store, scannerTg, { tz: owner.tz })
+    if (scanner.id === owner.id) throw new ConnectError('that is your own code', 'self')
+
+    const inOwner = await this.linkCard(owner, scanner)
+    const inScanner = await this.linkCard(scanner, owner)
+    await this.vault.fileToday(owner, inOwner.person.id)
+    await this.vault.fileToday(scanner, inScanner.person.id)
+    if (inOwner.created || inScanner.created) {
+      await this.ledger.append(owner.id, 'connect', { personId: inOwner.person.id, via: 'qr' })
+      await this.ledger.append(scanner.id, 'connect', { personId: inScanner.person.id, via: 'qr' })
+      this.bus.emit('connect.made', { ownerId: owner.id, scannerId: scanner.id })
+    }
+    return { owner, scanner, ownerCard: inOwner.person, scannerCard: inScanner.person, alreadyConnected: !inOwner.created && !inScanner.created }
+  }
+
+  /** Find or create `other`'s card in `owner`'s vault and link it to the other Recall user. */
+  private async linkCard(owner: User, other: User): Promise<{ person: Person; created: boolean }> {
+    const people = await this.store.listPeople(owner.id)
+    const handle = other.telegramUsername?.toLowerCase()
+    const match =
+      people.find((p) => p.linkedUserId === other.id) ??
+      (handle ? people.find((p) => p.telegramUsername?.toLowerCase() === handle) : undefined) ??
+      (other.googleEmail ? people.find((p) => p.email?.toLowerCase() === other.googleEmail!.toLowerCase()) : undefined)
+    if (match) {
+      if (match.linkedUserId === other.id) return { person: match, created: false }
+      return { person: await this.store.updatePerson(match.id, { linkedUserId: other.id, telegramUsername: other.telegramUsername ?? match.telegramUsername }), created: true }
+    }
+    const person = await this.store.createPerson({
+      ownerUserId: owner.id,
+      displayName: other.displayName,
+      telegramUsername: other.telegramUsername,
+      email: other.googleEmail,
+      linkedUserId: other.id,
+      roleBadge: 'Other',
+      connectedVia: 'qr',
+    })
+    return { person, created: true }
+  }
+}

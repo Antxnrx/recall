@@ -11,6 +11,11 @@ import { Meetings } from './services/meetings.js'
 import { Notes } from './services/notes.js'
 import { Pairing } from './services/pairing.js'
 import { SameCards } from './services/sameCard.js'
+import { Connect } from './services/connect.js'
+import { FakeMessenger, type Messenger } from './services/messenger.js'
+import { Nudges } from './services/nudges.js'
+import { Receipts } from './services/receipts.js'
+import { Vault } from './services/vault.js'
 import { MemoryStore } from './store/memory.js'
 import type { Store } from './store/types.js'
 
@@ -29,6 +34,11 @@ export interface Deps {
   meetings: Meetings
   notes: Notes
   sameCards: SameCards
+  messenger: Messenger
+  vault: Vault
+  connect: Connect
+  receipts: Receipts
+  nudges: Nudges
   now: () => Date
 }
 
@@ -38,6 +48,7 @@ export interface DepOverrides {
   mailer?: Mailer
   transcriber?: Transcriber
   interpreter?: Interpreter
+  messenger?: Messenger
   now?: () => Date
   noteSendDelayMs?: number
 }
@@ -69,10 +80,23 @@ export async function buildDeps(cfg: Config, o: DepOverrides = {}): Promise<Deps
   const meetings = new Meetings(store, calendar, mailer, ledger, bus, { lookaheadMinutes: cfg.lookaheadMinutes, undoWindowMs: cfg.undoWindowMs, noteSendDelayMs: o.noteSendDelayMs ?? 8_000, now })
   const notes = new Notes(store, calendar, interpreter, glass, ledger, bus, now)
   const sameCards = new SameCards(store, interpreter, ledger, bus, cfg.linkSecret, cfg.publicBaseUrl, now)
-  return { cfg, store, bus, ledger, google, calendar, mailer, transcriber, interpreter, glass, pairing, meetings, notes, sameCards, now }
+  const messenger = o.messenger ?? (cfg.telegram.botToken ? await grammyMessenger(cfg.telegram.botToken) : new FakeMessenger())
+  const vault = new Vault(store, ledger, now)
+  const connect = new Connect(store, vault, ledger, bus, cfg.telegram.botUsername)
+  const receipts = new Receipts(store, ledger, messenger, { miniAppUrl: cfg.miniAppUrl, now })
+  const nudges = new Nudges(store, meetings, messenger, { miniAppUrl: cfg.miniAppUrl, demoMode: cfg.demoMode, now })
+  // A note about a connected person goes out as a receipt before the lens says "saved".
+  notes.afterSave.push((e) => receipts.onNoteSaved(e))
+  notes.onNewPerson = async (user, person) => vault.fileToday(user, person.id)
+  return { cfg, store, bus, ledger, google, calendar, mailer, transcriber, interpreter, glass, pairing, meetings, notes, sameCards, messenger, vault, connect, receipts, nudges, now }
 }
 
 async function supabaseStore(cfg: Config): Promise<Store> {
   const { SupabaseStore } = await import('./store/supabase.js')
   return new SupabaseStore(cfg.supabaseUrl!, cfg.supabaseServiceKey!)
+}
+
+async function grammyMessenger(token: string): Promise<Messenger> {
+  const [{ Api }, { GrammyMessenger }] = await Promise.all([import('grammy'), import('./bot/messenger.js')])
+  return new GrammyMessenger(new Api(token))
 }
