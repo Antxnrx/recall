@@ -57,7 +57,7 @@ Demo-only routes (never mounted in production): `POST /demo/claim {code}`, `GET 
 | Supabase project | supabase.com → SQL editor: run `backend/supabase/migrations/000_base.sql`, `002_recall_v2.sql`, `003_recall_v3.sql`, `004_profiles.sql` in order | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` (service role) |
 | Google OAuth | Cloud console → APIs: Calendar + Gmail → OAuth consent screen (**Testing**, add your test users) → Web client, redirect `https://<host>/oauth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 | Speech-to-text | console.groq.com | `GROQ_API_KEY` |
-| Claude | console.anthropic.com | `ANTHROPIC_API_KEY` (optional: rules engine otherwise) |
+| Interpreter | Uses the same Groq keys (`GROQ_LLM_MODEL`, default `openai/gpt-oss-120b`). Optional: console.anthropic.com | `ANTHROPIC_API_KEY` switches it to Claude |
 
 All variables: `backend/.env.example`. Never commit `.env`.
 
@@ -152,10 +152,11 @@ Deep links the bot opens: `/app/#/receipt/<id>`, `/app/#/same-card/<id>`, `/app/
 - **Receipts:** delete is a hard delete (note + its promises); the owner only sees "removed at their request" as a count. **Forget me** does that for everything one person keeps about you and unlinks the card.
 - **Consent ledger:** capture start/stop, declines, notes saved/discarded, receipts sent/approved/edited/deleted, connects, forget-me, calendar moves and Same Card locks go into a per-user SHA-256 hash chain (append-only in SQL). It never stores note content.
 - **Lens glyphs:** the G2 font draws `● ○ ★ ◆ ■ → ▶ · … • ↓ ↑ ×` but not `✓ ✎ ✗`; a test keeps every lens string inside the safe set. Consent on the lens: `●` approved, `○` waiting, `(edited)`.
-- **Claude** (`claude-opus-5-5`, low effort, structured outputs, server-side refusal fallback) when `ANTHROPIC_API_KEY` is set; otherwise, and on any error or refusal, the deterministic rules engine.
+- **Interpreter:** Groq (`openai/gpt-oss-120b`, strict JSON schema output, validated with zod) over the same key pool as speech-to-text. Claude (`claude-opus-5-5`) instead when `ANTHROPIC_API_KEY` is set. On any error, refusal or schema mismatch, and with no keys at all, the deterministic rules engine. Commitments are kept only when their quote is verbatim in the transcript, whichever model produced them.
+- **Groq keys:** `GROQ_API_KEY` takes several keys, comma-separated. Calls rotate one key per request; a 401/403/429/5xx falls through to the next key (`backend/src/providers/groq.ts`).
 
 ## Known limits
-- Not yet run against a real Telegram bot, Google account, Supabase, Groq or Claude (no keys in the build environment). The bot is tested through grammY with a stubbed Telegram API; the Supabase store has a contract test you can point at your project.
+- Run live on 29 Nov against the real Telegram bot, a Google account and Groq (pairing, Google sign-in, Calendar read, a spoken note through `/api/voice`, the Mini App). Not yet against Supabase: without `SUPABASE_URL` the server uses the in-memory store, so a restart loses everything. The Supabase store has a contract test you can point at your project.
 - Not tested on G2 hardware; `speakerRole` classification only happens on real glasses.
 - Nudge de-duplication and pending late-note sends live in process memory: a restart can repeat a nudge or leave an 8-second-old Gmail draft unsent. Run one instance.
 - The lens refreshes meeting data every 30 s, so a receipt decision shows up on the card within 30 s.

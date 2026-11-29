@@ -1,0 +1,18 @@
+# Recall on recall.aexiz.in: API, Telegram webhook, Google OAuth callback and the Mini App (/app/).
+# Load only after the DNS record resolves (A recall -> 140.238.167.7, proxied through Cloudflare like d2c):
+# Caddy orders a certificate the moment it sees the block.
+# Upstream: the `app` container of /srv/recall (compose project "recall"), on the shared `edge` network.
+recall.aexiz.in {
+	encode gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy recall-app-1:3000 {
+		header_up X-Real-IP {client_ip}
+	}
+}

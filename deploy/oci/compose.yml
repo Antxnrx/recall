@@ -1,0 +1,22 @@
+# Recall (Even G2 hackathon) on the OCI server: API + Telegram bot + Mini App in one container.
+# Same limits as snapsettle: capped CPU/memory, low CPU priority, capped logs, no published ports.
+# Reached only through edge Caddy on the shared `edge` network (sites/recall.caddy).
+name: recall
+services:
+  app:
+    image: recall:latest
+    restart: unless-stopped
+    env_file: /srv/recall/secrets.env     # chmod 600, never in git
+    environment:
+      PORT: "3000"
+    cpus: 0.5
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpu_shares: 256
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    networks: [edge]
+networks:
+  edge:
+    external: true

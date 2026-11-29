@@ -13,8 +13,11 @@ export interface Config {
   google: { clientId?: string; clientSecret?: string; redirectUri: string }
   anthropicApiKey?: string
   anthropicModel: string
-  groqApiKey?: string
+  /** One or more Groq keys, used round robin (GROQ_API_KEY, comma-separated). */
+  groqApiKeys: string[]
   groqModel: string
+  /** Groq chat model for the interpreter when there is no Anthropic key. */
+  groqLlmModel: string
   supabaseUrl?: string
   supabaseServiceKey?: string
   /** How long a confirmed write can be undone (server side). */
@@ -34,6 +37,8 @@ export interface Config {
   miniAppUrl: string
   /** Built Mini App files served at /app/ (telegram-app/dist). */
   miniAppDir: string
+  /** Static landing page (index.html + assets) served at / and /site/. */
+  siteDir: string
 }
 
 function parseKey(raw: string | undefined, name: string, demo: boolean): Buffer {
@@ -71,8 +76,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     anthropicApiKey: env.ANTHROPIC_API_KEY,
     anthropicModel: env.ANTHROPIC_MODEL || 'claude-opus-5-5',
-    groqApiKey: env.GROQ_API_KEY,
+    groqApiKeys: (env.GROQ_API_KEY ?? '').split(',').map((k) => k.trim()).filter(Boolean),
     groqModel: env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
+    groqLlmModel: env.GROQ_LLM_MODEL || 'openai/gpt-oss-120b',
     supabaseUrl: env.SUPABASE_URL,
     supabaseServiceKey: env.SUPABASE_SERVICE_KEY,
     undoWindowMs: Number(env.UNDO_WINDOW_MS) || 60_000,
@@ -85,5 +91,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     miniAppUrl: env.MINIAPP_URL || `${publicBaseUrl}/app/`,
     miniAppDir: env.MINIAPP_DIR || '../telegram-app/dist',
+    siteDir: env.SITE_DIR || './site',
   }
 }

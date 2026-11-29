@@ -1,3 +1,5 @@
+import { GroqKeys } from './groq.js'
+
 export const SAMPLE_RATE = 16000
 
 /** Wrap raw PCM s16le mono 16 kHz in a 44-byte RIFF/WAVE header. */
@@ -25,21 +27,25 @@ export interface Transcriber {
   transcribe(pcm: Uint8Array, hint?: string): Promise<string>
 }
 
+/** Groq Whisper, over the shared key pool (round robin, falls through rate-limited keys). */
 export class GroqTranscriber implements Transcriber {
-  constructor(private apiKey: string, private model: string, private fetchImpl: typeof fetch = fetch) {}
+  private groq: GroqKeys
+
+  constructor(keys: GroqKeys | string | string[], private model: string, fetchImpl: typeof fetch = fetch) {
+    this.groq = keys instanceof GroqKeys ? keys : new GroqKeys(keys, fetchImpl)
+  }
 
   async transcribe(pcm: Uint8Array): Promise<string> {
     if (pcm.length < SAMPLE_RATE * 2 * 0.3) return '' // < 300 ms: nothing useful
-    const form = new FormData()
-    form.append('file', new Blob([new Uint8Array(pcmToWav(pcm))], { type: 'audio/wav' }), 'audio.wav')
-    form.append('model', this.model)
-    form.append('response_format', 'json')
-    form.append('language', 'en')
-    const res = await this.fetchImpl('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${this.apiKey}` },
-      body: form,
-    })
+    const wav = new Uint8Array(pcmToWav(pcm))
+    const res = await this.groq.post('/audio/transcriptions', () => {
+      const form = new FormData()
+      form.append('file', new Blob([wav], { type: 'audio/wav' }), 'audio.wav')
+      form.append('model', this.model)
+      form.append('response_format', 'json')
+      form.append('language', 'en')
+      return { body: form }
+    }, 'Groq STT')
     if (!res.ok) throw new Error(`Groq STT ${res.status}: ${(await res.text()).slice(0, 200)}`)
     const data = (await res.json()) as { text?: string }
     return (data.text ?? '').trim()

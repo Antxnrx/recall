@@ -4,10 +4,11 @@ import { decrypt, encrypt, pairingCode, signToken, verifyToken } from '../src/se
 import { Ledger, verifyChain } from '../src/services/ledger.js'
 import { MemoryStore } from '../src/store/memory.js'
 import { formatTime, parseMinutes, parseWhen } from '../src/services/timeparse.js'
-import { RulesInterpreter } from '../src/services/interpreter.js'
+import { GroqInterpreter, RulesInterpreter } from '../src/services/interpreter.js'
+import { GroqKeys } from '../src/providers/groq.js'
 import { validateCommitments } from '../src/services/notes.js'
 import { fitBytes, utf8Len } from '../src/services/text.js'
-import { pcmToWav } from '../src/providers/stt.js'
+import { GroqTranscriber, SAMPLE_RATE, pcmToWav } from '../src/providers/stt.js'
 import { buildRawMessage } from '../src/providers/mail.js'
 
 describe('crypto', () => {
@@ -133,5 +134,69 @@ describe('display + encoding helpers', () => {
   it('builds Gmail raw messages without header injection', () => {
     const raw = Buffer.from(buildRawMessage('a@b.c\r\nBcc: evil@x.y', 'Hi\r\nBcc: x', 'body'), 'base64url').toString()
     expect(raw).not.toMatch(/\r\nBcc:/)
+  })
+})
+
+describe('GroqTranscriber key rotation', () => {
+  const pcm = new Uint8Array(SAMPLE_RATE * 2) // 1 s of silence
+  const fakeFetch = (status: (key: string) => number, seen: string[]) =>
+    (async (_url: unknown, init?: RequestInit) => {
+      const key = String((init?.headers as Record<string, string>).Authorization).replace('Bearer ', '')
+      seen.push(key)
+      const s = status(key)
+      return new Response(s === 200 ? JSON.stringify({ text: ` ${key} ` }) : 'nope', { status: s })
+    }) as typeof fetch
+
+  it('uses the keys round robin, one per call', async () => {
+    const seen: string[] = []
+    const t = new GroqTranscriber(['a', 'b', 'c'], 'm', fakeFetch(() => 200, seen))
+    const out = [await t.transcribe(pcm), await t.transcribe(pcm), await t.transcribe(pcm), await t.transcribe(pcm)]
+    expect(out).toEqual(['a', 'b', 'c', 'a'])
+  })
+
+  it('falls through a rate-limited or rejected key to the next one', async () => {
+    const seen: string[] = []
+    const t = new GroqTranscriber(['a', 'b', 'c'], 'm', fakeFetch((k) => (k === 'a' ? 429 : k === 'b' ? 401 : 200), seen))
+    expect(await t.transcribe(pcm)).toBe('c')
+    expect(seen).toEqual(['a', 'b', 'c'])
+  })
+
+  it('throws after every key fails, and does not retry a bad request', async () => {
+    const seen: string[] = []
+    await expect(new GroqTranscriber(['a', 'b'], 'm', fakeFetch(() => 429, seen)).transcribe(pcm)).rejects.toThrow(/429/)
+    expect(seen).toEqual(['a', 'b'])
+    const seen2: string[] = []
+    await expect(new GroqTranscriber(['a', 'b'], 'm', fakeFetch(() => 400, seen2)).transcribe(pcm)).rejects.toThrow(/400/)
+    expect(seen2).toEqual(['a'])
+  })
+})
+
+describe('GroqInterpreter', () => {
+  const chat = (content: string, status = 200) =>
+    (async () => new Response(status === 200 ? JSON.stringify({ choices: [{ message: { content } }] }) : 'err', { status })) as unknown as typeof fetch
+  const ctx = { attendees: ['Sarah K'] }
+
+  it('returns the model output when it matches the schema', async () => {
+    const t = new GroqInterpreter(new GroqKeys(['k'], chat(JSON.stringify({ intent: 'push', minutes: 15, target_time_text: null, confidence: 0.9 }))), 'm')
+    expect(await t.command('push it by a quarter of an hour', ctx)).toEqual({ intent: 'push', minutes: 15, target_time_text: null, confidence: 0.9 })
+  })
+
+  it('falls back to the rules on a schema mismatch, invalid JSON or an API error', async () => {
+    const rules = await new RulesInterpreter().command('push 10', ctx)
+    for (const f of [chat(JSON.stringify({ intent: 'dance' })), chat('not json'), chat('', 500)]) {
+      expect(await new GroqInterpreter(new GroqKeys(['k'], f), 'm').command('push 10', ctx)).toEqual(rules)
+    }
+  })
+
+  it('sends a strict JSON schema request to the chat endpoint', async () => {
+    let seen: { url: string; body: any } | undefined
+    const f = (async (url: string, init: RequestInit) => {
+      seen = { url, body: JSON.parse(String(init.body)) }
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ message: 'hi' }) } }] }))
+    }) as unknown as typeof fetch
+    expect(await new GroqInterpreter(new GroqKeys(['k'], f), 'openai/gpt-oss-120b').followUp({ fromName: 'A', toName: 'B', mine: [], theirs: [] })).toBe('hi')
+    expect(seen!.url).toMatch(/\/chat\/completions$/)
+    expect(seen!.body.model).toBe('openai/gpt-oss-120b')
+    expect(seen!.body.response_format.json_schema.strict).toBe(true)
   })
 })

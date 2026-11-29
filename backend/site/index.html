@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recall: the people memory people agree to</title>
+<meta name="description" content="Recall shows who you're meeting on your Even G2 lens, and sends each person a receipt of what you saved about them.">
+<meta name="color-scheme" content="dark light">
+<meta property="og:title" content="Recall">
+<meta property="og:description" content="The people memory people agree to. For Even Realities G2 and Telegram.">
+<meta property="og:image" content="https://recall.aexiz.in/site/img/lens-03-attendee.png">
+<link rel="preload" href="/site/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Geist;src:url(/site/fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(/site/fonts/GeistMono-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+
+/* One theme family, two modes. One accent (the G2 lens green), one radius system:
+   buttons are pills, panels are 22px, images inside panels are 14px. */
+:root{
+  --bg:#0b0e0d; --bg-2:#111614; --line:#1f2724; --text:#e8eeeb; --muted:#93a19b;
+  --accent:#4be08a; --accent-ink:#06170e; --lens:#050706;
+  --shadow:0 30px 80px -30px rgb(0 20 10 / .7);
+  --r-panel:22px; --r-img:14px;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#f3f6f4; --bg-2:#e8eeea; --line:#d3ddd7; --text:#0f1713; --muted:#4d5d55;
+    --accent:#11793f; --accent-ink:#f3fbf6; --shadow:0 30px 80px -40px rgb(10 60 35 / .35)}
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:400 17px/1.6 Geist,ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav .wrap{height:64px;display:flex;align-items:center;gap:28px}
+.brand{font-weight:650;letter-spacing:-.02em;text-decoration:none;font-size:19px;margin-right:auto}
+nav a.link{text-decoration:none;color:var(--muted);font-size:15px;transition:color .2s}
+nav a.link:hover{color:var(--text)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;height:48px;padding:0 24px;border-radius:999px;font:600 16px/1 Geist,sans-serif;text-decoration:none;transition:transform .2s cubic-bezier(.16,1,.3,1),background .2s,border-color .2s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{transform:translateY(-1px)}
+.btn-ghost{border:1px solid var(--line);color:var(--text)}
+.btn-ghost:hover{border-color:var(--muted)}
+nav .btn{height:40px;padding:0 18px;font-size:15px}
+
+/* hero */
+.hero{min-height:calc(100dvh - 64px);display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;padding:64px 0 72px}
+h1{font-size:clamp(40px,5vw,62px);line-height:1.04;letter-spacing:-.035em;font-weight:650;max-width:17ch}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{margin-top:22px;font-size:19px;color:var(--muted);max-width:40ch}
+.ctas{margin-top:34px;display:flex;gap:12px;flex-wrap:wrap}
+
+/* the lens: real G2 screenshots on the black the display renders as transparent */
+.lens{position:relative;background:var(--lens);border-radius:var(--r-panel);padding:22px;box-shadow:var(--shadow),inset 0 0 0 1px rgb(255 255 255 / .06);aspect-ratio:576/288}
+.lens img{position:absolute;inset:22px;width:calc(100% - 44px);height:calc(100% - 44px);object-fit:contain;object-position:left top}
+.lens-reel img{opacity:0}
+.lens-reel img:first-child{opacity:1}
+.lens-cap{margin-top:14px;font:500 13px/1.4 "Geist Mono",ui-monospace,monospace;color:var(--muted)}
+
+/* moments: sticky heading + three lens moments */
+.moments{display:grid;grid-template-columns:.8fr 1.2fr;gap:64px;padding:120px 0}
+.moments aside{position:sticky;top:110px;align-self:start}
+h2{font-size:clamp(32px,3.6vw,46px);line-height:1.06;letter-spacing:-.03em;font-weight:640;max-width:16ch}
+.moments aside p{margin-top:18px;color:var(--muted);max-width:36ch}
+.moment{padding-bottom:72px}
+.moment .lens{max-width:540px}
+.moment:last-child{padding-bottom:0}
+.moment h3{margin-top:22px;font-size:22px;letter-spacing:-.015em;font-weight:620}
+.moment p{margin-top:6px;color:var(--muted);max-width:52ch}
+
+/* consent bento: 3 items, 3 cells */
+.consent{padding:40px 0 120px}
+.consent h2{max-width:18ch}
+.consent>p{margin-top:16px;color:var(--muted);max-width:56ch}
+.bento{margin-top:48px;display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:auto auto;gap:18px}
+.cell{border-radius:var(--r-panel);background:var(--bg-2);border:1px solid var(--line);padding:30px;overflow:hidden}
+.cell h3{font-size:22px;letter-spacing:-.015em;font-weight:620}
+.cell p{margin-top:8px;color:var(--muted);max-width:44ch}
+.cell-tall{grid-row:span 2;display:grid;grid-template-rows:auto 1fr;gap:26px;background:radial-gradient(120% 80% at 100% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),var(--bg-2)}
+.phone{border-radius:var(--r-img);overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line);align-self:end;justify-self:center;width:min(100%,340px)}
+.cell-tall .phone{align-self:start;width:min(100%,360px)}
+.cell-tall{align-content:start}
+.phone img{width:100%}
+.phone-crop img{aspect-ratio:780/1240;object-fit:cover;object-position:top}
+.cell-split{display:grid;grid-template-columns:1fr 170px;gap:24px;align-items:end}
+.cell-split .phone{width:170px;align-self:start}
+.cell-lens{display:grid;gap:22px}
+.cell-lens .lens{padding:16px}
+.cell-lens .lens img{inset:16px;width:calc(100% - 32px);height:calc(100% - 32px)}
+
+/* statement band */
+.promise{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:96px 0}
+.promise p{font-size:clamp(28px,3.4vw,44px);line-height:1.15;letter-spacing:-.03em;font-weight:600;max-width:24ch}
+.promise p span{color:var(--muted)}
+
+/* footer */
+footer{padding:72px 0 56px}
+footer .wrap{display:grid;grid-template-columns:1fr auto;gap:32px;align-items:end}
+footer h2{font-size:clamp(28px,3vw,38px)}
+footer .meta{margin-top:40px;grid-column:1/-1;display:flex;gap:24px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+footer .meta a{text-decoration:none}
+footer .meta a:hover{color:var(--text)}
+
+/* motion: hero entry, lens reel, scroll reveal. All off under reduced motion. */
+@media (prefers-reduced-motion:no-preference){
+  .rise{animation:rise .9s cubic-bezier(.16,1,.3,1) both}
+  .rise.d1{animation-delay:.08s}.rise.d2{animation-delay:.16s}.rise.d3{animation-delay:.24s}.rise.d4{animation-delay:.36s}
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .lens-reel img{transition:opacity .5s ease}
+  .reveal{opacity:0;transform:translateY(24px);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .8s cubic-bezier(.16,1,.3,1)}
+  .reveal.in{opacity:1;transform:none}
+}
+
+@media (max-width:900px){
+  nav a.link{display:none}
+  .hero{grid-template-columns:1fr;min-height:auto;padding:48px 0 64px;gap:40px}
+  .moments{grid-template-columns:1fr;gap:40px;padding:72px 0}
+  .moments aside{position:static}
+  .bento{grid-template-columns:1fr}
+  .cell-tall{grid-row:auto}
+  .cell-split{grid-template-columns:1fr}
+  .cell-split .phone{width:min(100%,300px)}
+  footer .wrap{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="brand" href="/">Recall</a>
+    <a class="link" href="#how">How it works</a>
+    <a class="link" href="#consent">Consent</a>
+    <a class="link" href="/privacy">Privacy</a>
+    <a class="btn btn-primary" href="https://t.me/RecallNextMovebot">Open in Telegram</a>
+  </div>
+</nav>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1 class="rise">The people memory people <em>agree to.</em></h1>
+      <p class="sub rise d1">Recall shows who you're meeting on your Even G2 lens, and sends each person a receipt of what you saved.</p>
+      <div class="ctas rise d2">
+        <a class="btn btn-primary" href="https://t.me/RecallNextMovebot">Open in Telegram</a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
+      </div>
+    </div>
+    <div class="rise d3">
+      <div class="lens lens-reel" id="reel" aria-label="What the G2 lens shows, before, during and after a meeting">
+        <img src="/site/img/lens-02-next.png" width="576" height="288" alt="Lens: next meeting in 8 minutes, Design review, 2 people at Daos Hub, Floor 51">
+        <img src="/site/img/lens-03-attendee.png" width="576" height="288" alt="Lens: Sarah K from LayerZero, your last note, and the intro she owes you" loading="lazy">
+        <img src="/site/img/lens-04-late.png" width="576" height="288" alt="Lens: running late? Push 10, push 15, or send 10 min late" loading="lazy">
+        <img src="/site/img/lens-09-note.png" width="576" height="288" alt="Lens: save about Sarah K? The note and the promises on both sides" loading="lazy">
+        <img src="/site/img/lens-10-saved.png" width="576" height="288" alt="Lens: note saved, Sarah gets a receipt" loading="lazy">
+      </div>
+      <p class="lens-cap" id="reel-cap">Real G2 lens output, 576 by 288</p>
+    </div>
+  </section>
+
+  <section class="wrap moments" id="how">
+    <aside>
+      <h2>One card, one tap, then the lens goes dark.</h2>
+      <p>Recall only speaks up around your meetings. The rest of the time your glasses stay quiet.</p>
+    </aside>
+    <div>
+      <article class="moment reveal">
+        <div class="lens"><img src="/site/img/lens-03-attendee.png" width="576" height="288" alt="Lens: Sarah K, LayerZero, your last note and what she owes you" loading="lazy"></div>
+        <h3>Know who's next</h3>
+        <p>Before a meeting, each person shows up as a card from your Google Calendar: who they are, your last note, and what either of you promised.</p>
+      </article>
+      <article class="moment reveal">
+        <div class="lens"><img src="/site/img/lens-06-moved.png" width="576" height="288" alt="Lens: meeting moved, guests notified, undo available" loading="lazy"></div>
+        <h3>Move it in a tap</h3>
+        <p>Running late? Push the meeting 10 or 15 minutes and Google Calendar tells the guests, with five seconds to undo. If you're not the organiser, Recall messages them instead.</p>
+      </article>
+      <article class="moment reveal">
+        <div class="lens"><img src="/site/img/lens-09-note.png" width="576" height="288" alt="Lens: save a note about Sarah K with promises on both sides" loading="lazy"></div>
+        <h3>Follow up before you forget</h3>
+        <p>Hold the temple and say a few words. Recall hears only your voice, turns it into a note, and pulls out who owes what.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap consent" id="consent">
+    <h2 class="reveal">The person across the table gets a say.</h2>
+    <p class="reveal">Every other memory tool is built for the wearer. Recall is built for both people.</p>
+    <div class="bento">
+      <div class="cell cell-tall reveal">
+        <div>
+          <h3>A receipt for every note</h3>
+          <p>When you save something about someone, they get it on Telegram first. They can approve it, correct it, or delete it for good.</p>
+        </div>
+        <div class="phone phone-crop"><img src="/site/img/app-04-receipt.jpg" width="780" height="1688" alt="Telegram Mini App: a note about you, with approve and delete buttons" loading="lazy"></div>
+      </div>
+      <div class="cell cell-split reveal">
+        <div>
+          <h3>Please don't note me</h3>
+          <p>Scanning the wearer's QR shows whether the mic is on. One tap blocks anything captured in the next two minutes.</p>
+        </div>
+        <div class="phone"><img src="/site/img/app-09-glass-status-page.jpg" width="780" height="1688" alt="Glass Status page: mic off, and a button to ask not to be noted" loading="lazy"></div>
+      </div>
+      <div class="cell cell-lens reveal">
+        <div class="lens"><img src="/site/img/lens-12-declined.png" width="576" height="288" alt="Lens: Sarah asked, no notes, discarded" loading="lazy"></div>
+        <div>
+          <h3>The wearer sees it instantly</h3>
+          <p>The request lands on the lens, and the server refuses to save that capture. Every step goes into a tamper-evident consent log.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="promise">
+    <div class="wrap">
+      <p class="reveal">No camera. Raw audio never stored. <span>Nothing about anyone is kept without them seeing it.</span></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <h2>Meet someone, remember them fairly.</h2>
+    <a class="btn btn-primary" href="https://t.me/RecallNextMovebot">Open in Telegram</a>
+    <div class="meta">
+      <span>Recall for Even Realities G2</span>
+      <a href="/privacy">Privacy policy</a>
+      <a href="/app/">Mini App</a>
+      <span>Built for the Heads Up hackathon, 2026</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  // Scroll reveal (IntersectionObserver, no scroll listeners)
+  const els = document.querySelectorAll('.reveal')
+  if (reduce || !('IntersectionObserver' in window)) els.forEach((e) => e.classList.add('in'))
+  else {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }), { threshold: 0.2 })
+    els.forEach((e) => io.observe(e))
+  }
+  // Hero lens reel: steps through one meeting, as the lens would show it
+  const imgs = [...document.querySelectorAll('#reel img')]
+  const caps = ['Before: your next meeting', 'Before: who you are about to meet', 'During: running late', 'After: a ten second note', 'After: saved, and a receipt goes out']
+  const cap = document.getElementById('reel-cap')
+  if (reduce || imgs.length < 2) return
+  let i = 0
+  cap.textContent = caps[0]
+  setInterval(() => {
+    if (document.hidden) return
+    imgs[i].style.opacity = 0
+    i = (i + 1) % imgs.length
+    imgs[i].style.opacity = 1
+    cap.textContent = caps[i]
+  }, 2600)
+})()
+</script>
+</body>
+</html>

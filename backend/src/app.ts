@@ -7,7 +7,7 @@ import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
 import { streamSSE } from 'hono/streaming'
 import type { Deps } from './deps.js'
-import { glassStatusPage, sameCardPage, simplePage } from './routes/pages.js'
+import { glassStatusPage, privacyPage, sameCardPage, simplePage } from './routes/pages.js'
 import { LateError } from './services/meetings.js'
 import { NoteError } from './services/notes.js'
 import { PairingError } from './services/pairing.js'
@@ -361,7 +361,15 @@ export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
   } else {
     app.get('/app/*', (c) => c.html(simplePage('Mini App not built', 'Run npm run build in telegram-app/.'), 503))
   }
-  app.get('/', (c) => c.redirect('/app/'))
+  // Public landing page (also the Google OAuth homepage URL) and its assets, from backend/site.
+  const siteRoot = resolve(d.cfg.siteDir)
+  if (existsSync(resolve(siteRoot, 'index.html'))) {
+    app.use('/site/*', serveStatic({ root: siteRoot, rewriteRequestPath: (p) => p.replace(/^\/site/, '') }))
+    app.get('/', serveStatic({ root: siteRoot, path: 'index.html' }))
+  } else {
+    app.get('/', (c) => c.redirect('/app/'))
+  }
+  app.get('/privacy', (c) => c.html(privacyPage()))
 
   return app
 }

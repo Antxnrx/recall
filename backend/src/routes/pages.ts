@@ -73,3 +73,19 @@ export function sameCardPage(token: string, view: { fromName: string; toName: st
 export function simplePage(title: string, message: string): string {
   return page(title, `<h1>${esc(title)}</h1><div class="card"><p>${esc(message)}</p></div>`)
 }
+
+/** Privacy policy (OAuth consent screen's privacy policy URL). */
+export function privacyPage(): string {
+  return page(
+    'Recall privacy policy',
+    `<h1>Privacy policy</h1>
+<div class="card"><p class="small">Last updated 29 November 2026</p>
+<p><b>What Recall collects.</b> Your Telegram name and ID; the notes you save about people you meet (as text); the people you connect with; promises and reminders; and a log of consent events. Voice clips from the glasses are sent to Groq for transcription and are not stored by Recall: only the resulting text note is kept.</p>
+<p><b>Google data.</b> If you connect Google, Recall requests your email address, <code>calendar.events</code> and <code>gmail.compose</code>. It reads your upcoming events to show who you are meeting, changes an event's time only when you confirm it, and creates email drafts for follow-ups, which are sent only when you choose to. Recall does not read your inbox. Google access tokens are encrypted at rest (AES-256-GCM).</p>
+<p><b>Limited use.</b> Recall's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Google data is used only to provide the features above. It is not sold, not used for advertising, not used to train AI models, and not shared with anyone except as needed to run those features.</p>
+<p><b>Service providers.</b> Telegram (messaging), Supabase (database), Groq (speech-to-text, and turning a note into structured promises). Each receives only what its part of the service needs.</p>
+<p><b>Your controls.</b> People you meet get a receipt for every note about them and can approve, edit or delete it, or ask Recall to forget them entirely. You can remove Recall's Google access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. To delete your account and data, contact the developer at the support email shown on Google's sign-in screen.</p>
+<p><b>Changes.</b> Updates to this policy are posted on this page.</p></div>
+<p class="small"><a href="/">Recall</a></p>`,
+  )
+}

@@ -1,11 +1,13 @@
 // Offline eval for the voice interpreter.
 //   npm run eval                 → deterministic rules (no keys)
+//   GROQ_API_KEY=… npm run eval → also the Groq interpreter (GROQ_LLM_MODEL, default openai/gpt-oss-120b)
 //   ANTHROPIC_API_KEY=… npm run eval → also Claude (costs a few cents)
 // Writes evals/results.json for the README.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ClaudeInterpreter, RulesInterpreter, type Interpreter } from '../src/services/interpreter.js'
+import { ClaudeInterpreter, GroqInterpreter, RulesInterpreter, type Interpreter } from '../src/services/interpreter.js'
+import { GroqKeys } from '../src/providers/groq.js'
 import { validateCommitments } from '../src/services/notes.js'
 
 const dir = join(import.meta.dirname, '..', 'evals')
@@ -77,6 +79,10 @@ async function evaluate(name: string, it: Interpreter) {
 }
 
 const results = [await evaluate('rules (no keys)', new RulesInterpreter())]
+if (process.env.GROQ_API_KEY) {
+  const model = process.env.GROQ_LLM_MODEL || 'openai/gpt-oss-120b'
+  results.push(await evaluate(`groq (${model})`, new GroqInterpreter(new GroqKeys(process.env.GROQ_API_KEY.split(',')), model)))
+}
 if (process.env.ANTHROPIC_API_KEY) results.push(await evaluate(`claude (${process.env.ANTHROPIC_MODEL || 'claude-opus-5-5'})`, new ClaudeInterpreter(process.env.ANTHROPIC_API_KEY, process.env.ANTHROPIC_MODEL || 'claude-opus-5-5')))
 
 for (const r of results) {

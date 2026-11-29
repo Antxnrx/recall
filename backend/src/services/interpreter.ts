@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
+import type { GroqKeys } from '../providers/groq.js'
 import { parseMinutes } from './timeparse.js'
 
 export const ROLE_BADGES = ['Builder', 'Trader', 'Creator', 'Investor', 'Protocol', 'Other'] as const
@@ -170,6 +171,72 @@ export class ClaudeInterpreter implements Interpreter {
       'Write a short, warm follow-up message (3-5 lines, plain text, no subject line) from the sender to the recipient after an in-person meeting. Mention every commitment exactly once. Do not invent anything not listed.',
       JSON.stringify(input),
       betaZodOutputFormat(Schema),
+    )
+    return out?.message ?? this.fallback.followUp(input)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Groq (OpenAI-compatible chat completions with strict JSON schema output), over the
+// same key pool as speech-to-text. Any error, refusal or schema mismatch falls back to rules.
+// ---------------------------------------------------------------------------
+
+export class GroqInterpreter implements Interpreter {
+  constructor(private groq: GroqKeys, private model: string, private fallback: Interpreter = new RulesInterpreter()) {}
+
+  private async parse<T>(system: string, user: string, schema: z.ZodType<T>, name: string): Promise<T | null> {
+    try {
+      const res = await this.groq.post('/chat/completions', () => ({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          model: this.model,
+          temperature: 0,
+          reasoning_effort: 'low',
+          max_completion_tokens: 2048,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          response_format: { type: 'json_schema', json_schema: { name, strict: true, schema: z.toJSONSchema(schema) } },
+        }),
+      }), 'Groq LLM')
+      if (!res.ok) {
+        console.warn(`[interpreter] Groq ${res.status}: falling back to rules`)
+        return null
+      }
+      const data = (await res.json()) as { choices?: { message?: { content?: string | null } }[] }
+      const content = data.choices?.[0]?.message?.content
+      if (!content) return null
+      const parsed = schema.safeParse(JSON.parse(content))
+      if (!parsed.success) {
+        console.warn('[interpreter] Groq output did not match the schema: falling back to rules')
+        return null
+      }
+      return parsed.data
+    } catch (err) {
+      console.warn(`[interpreter] Groq call failed (${(err as Error).message}): falling back to rules`)
+      return null
+    }
+  }
+
+  async command(transcript: string, ctx: InterpretContext) {
+    const out = await this.parse(COMMAND_SYSTEM, `Meeting: ${ctx.meetingTitle ?? 'unknown'}\nRequest: ${transcript}`, CommandIntentSchema, 'command_intent')
+    return out ?? this.fallback.command(transcript, ctx)
+  }
+
+  async note(transcript: string, ctx: InterpretContext) {
+    const out = await this.parse(
+      NOTE_SYSTEM,
+      `Attendees: ${ctx.attendees.join(', ') || 'unknown'}\nMeeting: ${ctx.meetingTitle ?? 'unknown'}\nTranscript: ${transcript}`,
+      NoteExtractionSchema,
+      'note_extraction',
+    )
+    return out ?? this.fallback.note(transcript, ctx)
+  }
+
+  async followUp(input: { fromName: string; toName: string; mine: string[]; theirs: string[] }) {
+    const out = await this.parse(
+      'Write a short, warm follow-up message (3-5 lines, plain text, no subject line) from the sender to the recipient after an in-person meeting. Mention every commitment exactly once. Do not invent anything not listed.',
+      JSON.stringify(input),
+      z.object({ message: z.string() }),
+      'follow_up',
     )
     return out?.message ?? this.fallback.followUp(input)
   }
