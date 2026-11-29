@@ -23,8 +23,11 @@ export function pcmToWav(pcm: Uint8Array): Buffer {
 }
 
 export interface Transcriber {
-  /** `hint` is only used by the fake transcriber (demo/tests). */
-  transcribe(pcm: Uint8Array, hint?: string): Promise<string>
+  /**
+   * `hint` is only used by the fake transcriber (demo/tests). `vocabulary` is a short list of proper
+   * nouns from the meeting (title, place, people) that helps the model spell them right.
+   */
+  transcribe(pcm: Uint8Array, hint?: string, vocabulary?: string): Promise<string>
 }
 
 /** Groq Whisper, over the shared key pool (round robin, falls through rate-limited keys). */
@@ -35,7 +38,7 @@ export class GroqTranscriber implements Transcriber {
     this.groq = keys instanceof GroqKeys ? keys : new GroqKeys(keys, fetchImpl)
   }
 
-  async transcribe(pcm: Uint8Array): Promise<string> {
+  async transcribe(pcm: Uint8Array, _hint?: string, vocabulary?: string): Promise<string> {
     if (pcm.length < SAMPLE_RATE * 2 * 0.3) return '' // < 300 ms: nothing useful
     const wav = new Uint8Array(pcmToWav(pcm))
     const res = await this.groq.post('/audio/transcriptions', () => {
@@ -44,6 +47,8 @@ export class GroqTranscriber implements Transcriber {
       form.append('model', this.model)
       form.append('response_format', 'json')
       form.append('language', 'en')
+      // Whisper's prompt biases spelling toward these words (it is not an instruction).
+      if (vocabulary) form.append('prompt', vocabulary.slice(0, 600))
       return { body: form }
     }, 'Groq STT')
     if (!res.ok) throw new Error(`Groq STT ${res.status}: ${(await res.text()).slice(0, 200)}`)

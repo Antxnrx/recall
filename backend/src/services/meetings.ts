@@ -66,6 +66,11 @@ export class Meetings {
     const events = await this.calendar.listUpcoming(user.id, new Date(now.getTime() - 5 * MIN), new Date(now.getTime() + this.opts.lookaheadMinutes * MIN))
     const ev = events.find((e) => !e.allDay && e.selfResponse !== 'declined' && new Date(e.end) > now)
     if (!ev) return null
+    // Telegram doesn't tell us the wearer's time zone (users start as UTC); their calendar does.
+    if (ev.timeZone && user.tz === 'UTC' && ev.timeZone !== 'UTC') {
+      await this.store.updateUser(user.id, { tz: ev.timeZone })
+      user.tz = ev.timeZone
+    }
     const people = await this.store.listPeople(user.id)
     const attendees: AttendeeCard[] = []
     for (const a of ev.attendees.filter((x) => !x.self)) {

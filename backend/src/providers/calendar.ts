@@ -88,8 +88,11 @@ export class GoogleCalendar implements CalendarProvider {
 
   async listUpcoming(userId: string, from: Date, to: Date) {
     const q = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '20' })
-    const data = (await this.call(userId, `?${q}`)) as { items?: GEvent[] }
-    return (data.items ?? []).filter((e) => e.status !== 'cancelled').map(fromGoogle)
+    const data = (await this.call(userId, `?${q}`)) as { items?: GEvent[]; timeZone?: string }
+    return (data.items ?? []).filter((e) => e.status !== 'cancelled').map((e) => {
+      const ev = fromGoogle(e)
+      return ev.timeZone || !data.timeZone ? ev : { ...ev, timeZone: data.timeZone }
+    })
   }
 
   async getEvent(userId: string, eventId: string) {

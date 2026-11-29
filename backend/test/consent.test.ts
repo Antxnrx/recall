@@ -1,3 +1,4 @@
+import { Glass } from '../src/services/glass.js'
 import { describe, expect, it } from 'vitest'
 import { verifyChain } from '../src/services/ledger.js'
 import { pairedUser, setup } from './helpers.js'
@@ -123,5 +124,23 @@ describe('Same Card', () => {
     const card = await deps.sameCards.create(user, person.id)
     await expect(deps.sameCards.lock(card.id, 'a', { userId: eve.id })).rejects.toMatchObject({ code: 'forbidden' })
     await expect(deps.sameCards.create(eve, person.id)).rejects.toMatchObject({ code: 'not_found' })
+  })
+})
+
+describe('please don\'t: the decline window', () => {
+  it('blocks every capture for 2 minutes after a decline made during a capture, and that capture for good', async () => {
+    let t = new Date('2026-11-29T16:00:00Z').getTime()
+    const now = () => new Date(t)
+    const { deps } = await setup()
+    const { user } = await pairedUser(deps)
+    const glass = new Glass(deps.store, deps.ledger, deps.bus, now)
+    await glass.setState(user, 'listening', 'cap-A')
+    await glass.decline(user.statusToken, 'Anton')
+    expect(glass.isDeclined(user.id, 'cap-A')).toBe(true)
+    t += 30_000
+    expect(glass.isDeclined(user.id, 'cap-B')).toBe(true) // a new capture inside the window
+    t += 3 * 60_000
+    expect(glass.isDeclined(user.id, 'cap-C')).toBe(false) // window over
+    expect(glass.isDeclined(user.id, 'cap-A')).toBe(true) // the declined capture stays blocked
   })
 })
