@@ -257,7 +257,7 @@ describe('text helpers', () => {
     const { block, line } = await import('../src/core/text')
     expect(block(['Send this:', '', '/pair ABC234'])).toBe('Send this:\n\n/pair ABC234')
     expect(line('a\nb   c')).toBe('a b c')
-    expect(render({ name: 'pairing', code: 'ABC234' }).body).toBe('Send this to @recallg2_bot on Telegram:\n\n/pair ABC234')
+    expect(render({ name: 'pairing', code: 'ABC234' }).body).toBe('Send this to @RecallNextMovebot on Telegram:\n\n/pair ABC234')
   })
 })
 
