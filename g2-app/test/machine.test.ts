@@ -93,6 +93,11 @@ describe('state machine', () => {
     const lock = run(shown.s, [g('click')])
     expect(lock.effects).toEqual([{ type: 'lockSameCard', cardId: 'sc1' }])
     const waiting = run(lock.s, [{ type: 'sameCardLoaded', card: { ...card, status: 'waiting', footer: 'Locked · waiting for Sarah' } }])
+    // While waiting, a refresh re-opens the card; when the other side has locked, the lens shows it.
+    const polled = run(waiting.s, [{ type: 'refresh' }])
+    expect(polled.effects).toEqual([expect.objectContaining({ type: 'openSameCard' })])
+    const nowLocked = run(waiting.s, [{ type: 'sameCardLoaded', card: { ...card, status: 'locked', footer: 'Locked by both' } }])
+    expect(nowLocked.s).toMatchObject({ name: 'sameCard', card: { status: 'locked' } })
     expect(render(waiting.s).footer).toBe('Locked · waiting for Sarah')
     expect(run(waiting.s, [g('click')]).effects).toEqual([]) // already locked: tap does nothing
     expect(run(waiting.s, [g('doubleClick')]).s).toMatchObject({ name: 'attendee', index: 0 })
@@ -253,5 +258,17 @@ describe('text helpers', () => {
     expect(block(['Send this:', '', '/pair ABC234'])).toBe('Send this:\n\n/pair ABC234')
     expect(line('a\nb   c')).toBe('a b c')
     expect(render({ name: 'pairing', code: 'ABC234' }).body).toBe('Send this to @recallg2_bot on Telegram:\n\n/pair ABC234')
+  })
+})
+
+describe('lens animation', () => {
+  it('listening keeps the mic level; processing advances its frame; undo tracks its total', () => {
+    const listening = { name: 'listening', mode: 'note', captureId: 'c1', seconds: 2 } as const
+    expect(run(listening, [{ type: 'level', value: 0.42 }]).s).toMatchObject({ name: 'listening', level: 0.42 })
+    expect(run(listening, [{ type: 'level', value: 7 }]).s).toMatchObject({ level: 1 })
+    const p = run({ name: 'processing' }, [{ type: 'anim' }, { type: 'anim' }])
+    expect(p.s).toMatchObject({ name: 'processing', frame: 2 })
+    const u = run({ name: 'processing' }, [{ type: 'confirmed', actionId: 'a', text: 'Moved', undoSeconds: 5 }, { type: 'tick' }])
+    expect(u.s).toMatchObject({ name: 'undo', secondsLeft: 4, totalSeconds: 5 })
   })
 })

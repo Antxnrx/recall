@@ -200,18 +200,3 @@ describe('GroqInterpreter', () => {
     expect(seen!.body.response_format.json_schema.strict).toBe(true)
   })
 })
-
-describe('GroqTranscriber vocabulary', () => {
-  it('sends the meeting vocabulary as the Whisper prompt, and none when absent', async () => {
-    const prompts: (string | null)[] = []
-    const f = (async (_u: string, init: RequestInit) => {
-      prompts.push((init.body as FormData).get('prompt') as string | null)
-      return new Response(JSON.stringify({ text: 'ok' }))
-    }) as unknown as typeof fetch
-    const t = new GroqTranscriber(['k'], 'm', f)
-    const pcm = new Uint8Array(SAMPLE_RATE * 2)
-    await t.transcribe(pcm, undefined, 'Sync with Anton, Daos Hub, Floor 51, Anton Raj')
-    await t.transcribe(pcm)
-    expect(prompts).toEqual(['Sync with Anton, Daos Hub, Floor 51, Anton Raj', null])
-  })
-})

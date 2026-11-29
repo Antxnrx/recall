@@ -144,3 +144,26 @@ describe('please don\'t: the decline window', () => {
     expect(glass.isDeclined(user.id, 'cap-A')).toBe(true) // the declined capture stays blocked
   })
 })
+
+describe('QR connect reuses the calendar card', () => {
+  it('links the one unlinked card with the same first name instead of creating a duplicate', async () => {
+    const { deps } = await setup()
+    const { user: megh } = await pairedUser(deps)
+    const fromCalendar = await deps.store.createPerson({ ownerUserId: megh.id, displayName: 'Anton Raj', email: 'anton@example.com', roleBadge: 'Other', connectedVia: 'calendar' })
+    const r = await deps.connect.connect({ id: 4242, first_name: 'Anton', last_name: '🐾', username: 'takiluck' }, megh.connectCode)
+    expect(r.ownerCard.id).toBe(fromCalendar.id)
+    const people = (await deps.store.listPeople(megh.id)).filter((p) => p.displayName.startsWith('Anton'))
+    expect(people).toHaveLength(1)
+    expect(people[0].linkedUserId).toBe(r.scanner.id)
+  })
+
+  it('creates a new card when the first name is ambiguous', async () => {
+    const { deps } = await setup()
+    const { user: megh } = await pairedUser(deps)
+    await deps.store.createPerson({ ownerUserId: megh.id, displayName: 'Sam Alder', roleBadge: 'Other', connectedVia: 'calendar' })
+    await deps.store.createPerson({ ownerUserId: megh.id, displayName: 'Sam Brook', roleBadge: 'Other', connectedVia: 'calendar' })
+    const r = await deps.connect.connect({ id: 4343, first_name: 'Sam' }, megh.connectCode)
+    expect((await deps.store.listPeople(megh.id)).filter((p) => p.displayName.startsWith('Sam'))).toHaveLength(3)
+    expect(r.ownerCard.displayName).toBe('Sam')
+  })
+})

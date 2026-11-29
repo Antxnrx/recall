@@ -19,6 +19,20 @@ export const CONNECT_PREFIX = 'c_'
  * consent step: both people get a card in each other's vault (filed in today's
  * folder), and from then on notes about either of them go out as receipts.
  */
+/** First name, letters only, lower case ("Anton 🐾" and "Anton Raj" both give "anton"). */
+const firstNameKey = (name: string) => (name.split(/\s+/).find((w) => /\p{L}/u.test(w)) ?? '').replace(/[^\p{L}]/gu, '').toLowerCase()
+
+/**
+ * A card already in the vault for someone who has just connected by QR: typically the calendar
+ * guest you were meeting. Only when exactly one card that isn't linked to anyone shares the first name.
+ */
+function sameFirstName(people: Person[], displayName: string): Person | undefined {
+  const key = firstNameKey(displayName)
+  if (key.length < 2) return undefined
+  const candidates = people.filter((p) => !p.linkedUserId && firstNameKey(p.displayName) === key)
+  return candidates.length === 1 ? candidates[0] : undefined
+}
+
 export class Connect {
   constructor(
     private store: Store,
@@ -62,7 +76,8 @@ export class Connect {
     const match =
       people.find((p) => p.linkedUserId === other.id) ??
       (handle ? people.find((p) => p.telegramUsername?.toLowerCase() === handle) : undefined) ??
-      (other.googleEmail ? people.find((p) => p.email?.toLowerCase() === other.googleEmail!.toLowerCase()) : undefined)
+      (other.googleEmail ? people.find((p) => p.email?.toLowerCase() === other.googleEmail!.toLowerCase()) : undefined) ??
+      sameFirstName(people, other.displayName)
     if (match) {
       if (match.linkedUserId === other.id) return { person: match, created: false }
       return { person: await this.store.updatePerson(match.id, { linkedUserId: other.id, telegramUsername: other.telegramUsername ?? match.telegramUsername }), created: true }

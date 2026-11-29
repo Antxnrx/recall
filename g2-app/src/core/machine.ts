@@ -14,9 +14,9 @@ export type State =
   | { name: 'attendee'; meeting: Meeting; index: number }
   | { name: 'late'; meeting: Meeting; options: LateOption[]; cursor: number }
   | { name: 'confirm'; meeting?: Meeting; actionId: string; text: string }
-  | { name: 'undo'; meeting?: Meeting; actionId: string; text: string; secondsLeft: number }
-  | { name: 'listening'; meeting?: Meeting; mode: 'note' | 'command'; captureId: string; personId?: string; seconds: number }
-  | { name: 'processing'; meeting?: Meeting; index?: number }
+  | { name: 'undo'; meeting?: Meeting; actionId: string; text: string; secondsLeft: number; totalSeconds?: number }
+  | { name: 'listening'; meeting?: Meeting; mode: 'note' | 'command'; captureId: string; personId?: string; seconds: number; level?: number }
+  | { name: 'processing'; meeting?: Meeting; index?: number; frame?: number }
   | { name: 'sameCard'; meeting: Meeting; index: number; card: LensSameCard }
   | { name: 'note'; meeting?: Meeting; noteId: string; lines: string[] }
   | { name: 'message'; meeting?: Meeting; text: string; secondsLeft: number }
@@ -41,6 +41,10 @@ export type Effect =
 export type Event =
   | { type: 'gesture'; gesture: Gesture }
   | { type: 'tick' }
+  /** Mic loudness 0..1 while listening (drives the level meter). */
+  | { type: 'level'; value: number }
+  /** Animation frame while waiting on the server. */
+  | { type: 'anim' }
   | { type: 'refresh' }
   | { type: 'foreground' }
   | { type: 'pairingStarted'; code: string }
@@ -192,18 +196,26 @@ export function reduce(s: State, e: Event): Out {
         if (s.seconds + 1 >= MAX_LISTEN_SECONDS) return stopListening({ ...s, seconds: s.seconds + 1 }, true)
         return stay({ ...s, seconds: s.seconds + 1 })
       }
+      if (e.type === 'level') return stay({ ...s, level: Math.max(0, Math.min(1, e.value)) })
       return stay(s)
 
     case 'sameCard':
       if (e.type === 'gesture' && e.gesture === 'click' && s.card.status === 'open') return { state: { name: 'processing', meeting: s.meeting, index: s.index }, effects: [{ type: 'lockSameCard', cardId: s.card.cardId }] }
       if (e.type === 'gesture' && e.gesture === 'doubleClick') return stay({ name: 'attendee', meeting: s.meeting, index: s.index })
+      // Waiting for the other person: re-open (idempotent) so their lock shows up on the lens.
+      if (e.type === 'refresh' && s.card.status === 'waiting') {
+        const a = s.meeting.attendees[s.index]
+        return a?.personId ? { state: s, effects: [{ type: 'openSameCard', personId: a.personId, eventId: s.meeting.event.id }] } : stay(s)
+      }
+      if (e.type === 'sameCardLoaded' && e.card.cardId === s.card.cardId) return stay({ ...s, card: e.card })
       return stay(s)
 
     case 'processing':
       if (e.type === 'sameCardLoaded' && s.meeting) return stay({ name: 'sameCard', meeting: s.meeting, index: s.index ?? 0, card: e.card })
       if (e.type === 'optionsLoaded' && s.meeting) return stay({ name: 'late', meeting: s.meeting, options: e.options, cursor: 0 })
       if (e.type === 'staged') return stay({ name: 'confirm', meeting: s.meeting, actionId: e.actionId, text: e.text })
-      if (e.type === 'confirmed') return stay({ name: 'undo', meeting: s.meeting, actionId: e.actionId, text: e.text, secondsLeft: e.undoSeconds })
+      if (e.type === 'confirmed') return stay({ name: 'undo', meeting: s.meeting, actionId: e.actionId, text: e.text, secondsLeft: e.undoSeconds, totalSeconds: e.undoSeconds })
+      if (e.type === 'anim') return stay({ ...s, frame: (s.frame ?? 0) + 1 })
       if (e.type === 'undone') return stay(message(s, e.text))
       if (e.type === 'noteSaved') return stay(message(s, e.text))
       if (e.type === 'voiceResult') return onVoice(s, e.result)
