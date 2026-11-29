@@ -5,7 +5,8 @@ import { FakeTranscriber, GroqTranscriber, type Transcriber } from './providers/
 import { RecallBus } from './services/events.js'
 import { Glass } from './services/glass.js'
 import { GoogleAuth } from './services/googleAuth.js'
-import { ClaudeInterpreter, RulesInterpreter, type Interpreter } from './services/interpreter.js'
+import { ClaudeInterpreter, GroqInterpreter, RulesInterpreter, type Interpreter } from './services/interpreter.js'
+import { GroqKeys } from './providers/groq.js'
 import { Ledger } from './services/ledger.js'
 import { Meetings } from './services/meetings.js'
 import { Notes } from './services/notes.js'
@@ -75,8 +76,13 @@ export async function buildDeps(cfg: Config, o: DepOverrides = {}): Promise<Deps
       mailer ??= new GmailMailer(google.accessToken)
     }
   }
-  const transcriber = o.transcriber ?? (cfg.groqApiKeys.length && !cfg.demoMode ? new GroqTranscriber(cfg.groqApiKeys, cfg.groqModel) : new FakeTranscriber())
-  const interpreter = o.interpreter ?? (cfg.anthropicApiKey ? new ClaudeInterpreter(cfg.anthropicApiKey, cfg.anthropicModel) : new RulesInterpreter())
+  // One Groq key pool for speech-to-text and the interpreter, so rotation and fall-through are shared.
+  const groq = cfg.groqApiKeys.length && !cfg.demoMode ? new GroqKeys(cfg.groqApiKeys) : undefined
+  const transcriber = o.transcriber ?? (groq ? new GroqTranscriber(groq, cfg.groqModel) : new FakeTranscriber())
+  // Claude when ANTHROPIC_API_KEY is set, else Groq when there are Groq keys, else deterministic rules.
+  const interpreter =
+    o.interpreter ??
+    (cfg.anthropicApiKey ? new ClaudeInterpreter(cfg.anthropicApiKey, cfg.anthropicModel) : groq ? new GroqInterpreter(groq, cfg.groqLlmModel) : new RulesInterpreter())
   const messenger = o.messenger ?? (cfg.telegram.botToken ? await grammyMessenger(cfg.telegram.botToken) : new FakeMessenger())
   const meetings = new Meetings(store, calendar, mailer, ledger, bus, { lookaheadMinutes: cfg.lookaheadMinutes, undoWindowMs: cfg.undoWindowMs, noteSendDelayMs: o.noteSendDelayMs ?? 8_000, now, messenger })
   const glass = new Glass(store, ledger, bus, now)

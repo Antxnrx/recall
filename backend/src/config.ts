@@ -16,6 +16,8 @@ export interface Config {
   /** One or more Groq keys, used round robin (GROQ_API_KEY, comma-separated). */
   groqApiKeys: string[]
   groqModel: string
+  /** Groq chat model for the interpreter when there is no Anthropic key. */
+  groqLlmModel: string
   supabaseUrl?: string
   supabaseServiceKey?: string
   /** How long a confirmed write can be undone (server side). */
@@ -76,6 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     anthropicModel: env.ANTHROPIC_MODEL || 'claude-opus-5-5',
     groqApiKeys: (env.GROQ_API_KEY ?? '').split(',').map((k) => k.trim()).filter(Boolean),
     groqModel: env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
+    groqLlmModel: env.GROQ_LLM_MODEL || 'openai/gpt-oss-120b',
     supabaseUrl: env.SUPABASE_URL,
     supabaseServiceKey: env.SUPABASE_SERVICE_KEY,
     undoWindowMs: Number(env.UNDO_WINDOW_MS) || 60_000,

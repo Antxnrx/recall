@@ -4,6 +4,7 @@ import { BOT_COMMANDS, createBot } from './bot/bot.js'
 import { wireNotifications } from './bot/notify.js'
 import { loadConfig } from './config.js'
 import { buildDeps } from './deps.js'
+import { GroqInterpreter } from './services/interpreter.js'
 
 const cfg = loadConfig()
 const deps = await buildDeps(cfg)
@@ -18,7 +19,7 @@ wireNotifications(deps)
 const server = serve({ fetch: app.fetch, port: cfg.port }, () => {
   console.log(`Recall API on ${cfg.publicBaseUrl} (port ${cfg.port})${cfg.demoMode ? ' · DEMO MODE (fake calendar, no keys)' : ''}`)
   if (!cfg.demoMode && !deps.google.configured) console.warn('Google OAuth is not configured: set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET')
-  if (!cfg.anthropicApiKey) console.warn('ANTHROPIC_API_KEY not set: using the deterministic interpreter')
+  console.log(`Interpreter: ${deps.interpreter.constructor.name.replace('Interpreter', '') || 'Rules'}${deps.interpreter instanceof GroqInterpreter ? ` (${cfg.groqLlmModel})` : ''}`)
   if (!token) console.warn('TELEGRAM_BOT_TOKEN not set: bot is off, messages go to /demo/outbox (demo mode)')
 })
 

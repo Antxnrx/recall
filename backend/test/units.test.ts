@@ -4,7 +4,8 @@ import { decrypt, encrypt, pairingCode, signToken, verifyToken } from '../src/se
 import { Ledger, verifyChain } from '../src/services/ledger.js'
 import { MemoryStore } from '../src/store/memory.js'
 import { formatTime, parseMinutes, parseWhen } from '../src/services/timeparse.js'
-import { RulesInterpreter } from '../src/services/interpreter.js'
+import { GroqInterpreter, RulesInterpreter } from '../src/services/interpreter.js'
+import { GroqKeys } from '../src/providers/groq.js'
 import { validateCommitments } from '../src/services/notes.js'
 import { fitBytes, utf8Len } from '../src/services/text.js'
 import { GroqTranscriber, SAMPLE_RATE, pcmToWav } from '../src/providers/stt.js'
@@ -167,5 +168,35 @@ describe('GroqTranscriber key rotation', () => {
     const seen2: string[] = []
     await expect(new GroqTranscriber(['a', 'b'], 'm', fakeFetch(() => 400, seen2)).transcribe(pcm)).rejects.toThrow(/400/)
     expect(seen2).toEqual(['a'])
+  })
+})
+
+describe('GroqInterpreter', () => {
+  const chat = (content: string, status = 200) =>
+    (async () => new Response(status === 200 ? JSON.stringify({ choices: [{ message: { content } }] }) : 'err', { status })) as unknown as typeof fetch
+  const ctx = { attendees: ['Sarah K'] }
+
+  it('returns the model output when it matches the schema', async () => {
+    const t = new GroqInterpreter(new GroqKeys(['k'], chat(JSON.stringify({ intent: 'push', minutes: 15, target_time_text: null, confidence: 0.9 }))), 'm')
+    expect(await t.command('push it by a quarter of an hour', ctx)).toEqual({ intent: 'push', minutes: 15, target_time_text: null, confidence: 0.9 })
+  })
+
+  it('falls back to the rules on a schema mismatch, invalid JSON or an API error', async () => {
+    const rules = await new RulesInterpreter().command('push 10', ctx)
+    for (const f of [chat(JSON.stringify({ intent: 'dance' })), chat('not json'), chat('', 500)]) {
+      expect(await new GroqInterpreter(new GroqKeys(['k'], f), 'm').command('push 10', ctx)).toEqual(rules)
+    }
+  })
+
+  it('sends a strict JSON schema request to the chat endpoint', async () => {
+    let seen: { url: string; body: any } | undefined
+    const f = (async (url: string, init: RequestInit) => {
+      seen = { url, body: JSON.parse(String(init.body)) }
+      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ message: 'hi' }) } }] }))
+    }) as unknown as typeof fetch
+    expect(await new GroqInterpreter(new GroqKeys(['k'], f), 'openai/gpt-oss-120b').followUp({ fromName: 'A', toName: 'B', mine: [], theirs: [] })).toBe('hi')
+    expect(seen!.url).toMatch(/\/chat\/completions$/)
+    expect(seen!.body.model).toBe('openai/gpt-oss-120b')
+    expect(seen!.body.response_format.json_schema.strict).toBe(true)
   })
 })
