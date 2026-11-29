@@ -27,6 +27,8 @@ interface Decline {
 }
 
 const DECLINE_WINDOW_MS = 2 * 60_000
+/** How long a declined capture stays blocked by id (its note could be confirmed later than the window). */
+const DECLINED_CAPTURE_TTL_MS = 24 * 60 * 60_000
 
 /**
  * Glass Status: lets the person across the table see what the wearer's glasses
@@ -74,16 +76,26 @@ export class Glass {
     const name = byName.replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 40) || 'Someone nearby'
     const s = this.get(user.id)
     const d: Decline = { byName: name, at: this.now().toISOString(), captureId: s.state !== 'off' ? s.captureId : undefined, delivered: false }
-    this.declines.set(user.id, [...this.recentDeclines(user.id), d])
+    this.declines.set(user.id, [...this.allDeclines(user.id), d])
     await this.ledger.append(user.id, 'capture.declined', { captureId: d.captureId, byName: name })
     this.bus.emit('glass.declined', { userId: user.id, byName: name, captureId: d.captureId })
     this.notify(user)
     return this.publicView(user)
   }
 
-  /** True if this capture (or any capture in the decline window) must not be turned into a note. */
+  /**
+   * True if this capture must not be turned into a note: it is the capture someone declined (at any
+   * later time), or any capture while a decline is less than 2 minutes old.
+   */
   isDeclined(userId: string, captureId?: string): boolean {
-    return this.recentDeclines(userId).some((d) => !d.captureId || d.captureId === captureId)
+    if (this.recentDeclines(userId).length > 0) return true
+    return Boolean(captureId) && this.allDeclines(userId).some((d) => d.captureId === captureId)
+  }
+
+  /** Name of whoever declined most recently (inside the window or for this capture), for the lens. */
+  declinedBy(userId: string, captureId?: string): string {
+    const own = captureId ? this.allDeclines(userId).filter((d) => d.captureId === captureId).at(-1) : undefined
+    return (own ?? this.recentDeclines(userId).at(-1))?.byName ?? 'Someone nearby'
   }
 
   /** Declines the lens hasn't shown yet. */
@@ -100,8 +112,15 @@ export class Glass {
     return () => set.delete(fn)
   }
 
+  /** Declines still inside the 2-minute window. */
   private recentDeclines(userId: string): Decline[] {
     const cutoff = this.now().getTime() - DECLINE_WINDOW_MS
+    return this.allDeclines(userId).filter((d) => new Date(d.at).getTime() >= cutoff)
+  }
+
+  /** Every decline from the last 24 hours (older ones are dropped). */
+  private allDeclines(userId: string): Decline[] {
+    const cutoff = this.now().getTime() - DECLINED_CAPTURE_TTL_MS
     const list = (this.declines.get(userId) ?? []).filter((d) => new Date(d.at).getTime() >= cutoff)
     this.declines.set(userId, list)
     return list

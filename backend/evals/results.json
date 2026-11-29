@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-29T15:18:31.074Z",
+  "date": "2026-11-29T16:10:55.285Z",
   "cases": {
     "intents": 50,
     "notes": 10
@@ -21,12 +21,12 @@
       "interpreter": "groq (openai/gpt-oss-120b)",
       "intentAccuracy": "50/50",
       "minutesAccuracy": "30/30",
-      "personAccuracy": "8/10",
+      "personAccuracy": "10/10",
       "commitmentPrecision": 1,
-      "commitmentRecall": 0.83,
+      "commitmentRecall": 1,
       "unquotedCommitmentsDropped": 0,
-      "medianIntentMs": 569,
-      "medianNoteMs": 840,
+      "medianIntentMs": 351,
+      "medianNoteMs": 101,
       "misses": []
     }
   ]

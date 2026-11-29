@@ -118,7 +118,9 @@ const COMMAND_SYSTEM = `You turn one short spoken request from someone wearing s
 Never invent minutes that were not said. Default minutes for "late" without a number is 10.`
 
 const NOTE_SYSTEM = `You file a private note the wearer of smart glasses dictated right after a meeting. Only the wearer's own words are in the transcript.
-Extract: the person the note is about (prefer a name from the attendee list), their company, a role badge, up to 3 short topics, and commitments.
+Extract: the person the note is about, their company, a role badge, up to 3 topics, and commitments.
+Person: when the note is about someone on the attendee list, return their name exactly as written in the list ("Sarah K", not "Sarah").
+Topics are the specific facts worth remembering, 2-6 words each, in the speaker's terms ("prefers tea over coffee", "ships v2 in March", "building the Recall Mini App"). Never a generic category such as "preferences", "work" or "background". Do not repeat the company or a commitment as a topic.
 Commitments: "me" = the wearer promised it, "them" = the other person promised it. "what" is a short imperative phrase ("send the audit report").
 "quote" MUST be copied verbatim from the transcript — the exact words that state the commitment. If you cannot quote it exactly, leave the commitment out.
 due_text: the deadline words exactly as said ("Friday", "end of week"), or null.`

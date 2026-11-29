@@ -42,6 +42,15 @@ function rateLimit(limit: number, windowMs: number) {
   }
 }
 
+/** Proper nouns from the meeting (title, place, people) to help speech-to-text spell them. */
+async function vocabularyFor(d: Deps, u: User, eventId?: string): Promise<string | undefined> {
+  if (!eventId || d.cfg.demoMode) return undefined
+  const ev = await d.calendar.getEvent(u.id, eventId).catch(() => undefined)
+  if (!ev) return undefined
+  const words = [ev.title, ev.location, ...ev.attendees.filter((a) => !a.self).map((a) => a.name || a.email.split('@')[0])].filter(Boolean)
+  return words.length ? words.join(', ') : undefined
+}
+
 export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
   const app = new Hono<Env>()
   if (process.env.NODE_ENV !== 'test') app.use('*', logger())
@@ -197,12 +206,13 @@ export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
     if (buf.byteLength > MAX_AUDIO_BYTES) return c.json({ error: 'audio too long' }, 413)
     if (mode === 'note' && d.glass.isDeclined(u.id, captureId)) {
       await d.glass.setState(u, 'off', captureId)
-      return c.json({ kind: 'declined', byName: d.glass.takePending(u.id).at(-1)?.byName ?? 'Someone nearby' }, 409)
+      d.glass.takePending(u.id) // the lens shows it now, so it isn't shown again on the next poll
+      return c.json({ kind: 'declined', byName: d.glass.declinedBy(u.id, captureId) }, 409)
     }
     await d.glass.setState(u, 'processing', captureId)
     try {
       const hint = d.cfg.demoMode ? c.req.header('x-demo-transcript') ?? undefined : undefined
-      const transcript = await d.transcriber.transcribe(buf, hint)
+      const transcript = await d.transcriber.transcribe(buf, hint, await vocabularyFor(d, u, eventId))
       if (!transcript) return c.json({ kind: 'empty', message: "Didn't catch that" })
       if (mode === 'note') {
         const note = await d.notes.propose(u, transcript, { captureId, eventId, personId })

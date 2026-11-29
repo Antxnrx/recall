@@ -21,6 +21,21 @@ describe('next meeting', () => {
   })
 })
 
+describe('wearer time zone', () => {
+  it('takes the time zone from the calendar when the user is still on the UTC default, and keeps an explicit one', async () => {
+    const { deps, calendar } = await setup()
+    const { user } = await pairedUser(deps)
+    for (const e of calendar.events.values()) calendar.events.set(e.id, { ...e, timeZone: 'Asia/Kolkata' })
+    const fresh = await deps.store.updateUser(user.id, { tz: 'UTC' })
+    await deps.meetings.next(fresh)
+    expect(fresh.tz).toBe('Asia/Kolkata')
+    expect((await deps.store.getUser(user.id))!.tz).toBe('Asia/Kolkata')
+    const dubai = await deps.store.updateUser(user.id, { tz: 'Asia/Dubai' })
+    await deps.meetings.next(dubai)
+    expect((await deps.store.getUser(user.id))!.tz).toBe('Asia/Dubai')
+  })
+})
+
 describe('running late', () => {
   it('offers conflict-aware pushes when you organise the meeting', async () => {
     const { deps, calendar, now } = await setup()
