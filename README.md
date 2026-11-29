@@ -5,6 +5,8 @@
 > Know who's next. Move it in a tap. Follow up before you forget.
 > *One card. One tap. Then the lens goes dark.*
 
+**Live:** [recall.aexiz.in](https://recall.aexiz.in) · Telegram bot [@RecallNextMovebot](https://t.me/RecallNextMovebot)
+
 Built for the **Heads Up: Even Realities Hackathon** by TVM Ventures & Daos Hub
 Nov 23–29, 2026 · $10,000 prize pool · online · Demo Day 3 Dec, Dubai (remote allowed)
 
@@ -17,7 +19,7 @@ Recall is a two-surface product sharing one people graph.
 **On your G2 glasses** — the moment layer.
 - **Before a meeting:** the next meeting and its people, as player cards: who they are, your last note, what you owe them.
 - **Running late:** tap **Push 10 · Push 15 · Send "10 late"**. Google Calendar moves the event and notifies guests, with a **5-second undo**. Not the organiser? Recall messages the organiser instead.
-- **After a meeting:** hold the temple and say ten seconds about the person. **Recall only hears you** — frames the glasses tag as someone else's voice are dropped. Claude turns it into a card update and captures your promises.
+- **After a meeting:** hold the temple and say ten seconds about the person. **Recall only hears you** — frames the glasses tag as someone else's voice are dropped. Groq (Whisper, then `gpt-oss-120b`) turns it into a card update and captures your promises.
 
 **On Telegram** — the people layer.
 - **Connect at events:** people scan your Recall QR and start the bot. That's their consent; their card is created from their Telegram profile.
@@ -65,18 +67,19 @@ Everything runs end to end: the G2 app in Even's official simulator, the Telegra
 
 | Check | Result |
 |---|---|
-| Backend (`cd backend && npm test`) | **75 passing**: late notes by Telegram to connected organisers (and undo); Same Card on the lens (reopen, lock, waiting, locked); locked cards become promises + reminders on both sides; Telegram photo + bio on connect, signed photo links; calendar move with etag + read-back + exact undo; late note held then sent or cancelled; organiser branch; quote-backed commitments; Glass Status + "please don't" blocks notes server-side; QR connect (both cards, today's folder, idempotent); receipts approve / edit / **hard delete** (nothing left anywhere) and only the subject can act; "who remembers me" + "forget me"; vault folders, merge, search, roles, promises; Same Card proposed → both lock → follow-ups with Share; T-10 and due-soon nudges sent once; bot commands and buttons (through grammY with a stubbed Telegram API); webhook secret; Telegram initData HMAC (tamper, wrong bot, stale); store contract (also runs against Supabase when given a project) |
+| Backend (`cd backend && npm test`) | **81 passing**: Groq key rotation and fall-through, Groq interpreter (schema output, fallback to rules); late notes by Telegram to connected organisers (and undo); Same Card on the lens (reopen, lock, waiting, locked); locked cards become promises + reminders on both sides; Telegram photo + bio on connect, signed photo links; calendar move with etag + read-back + exact undo; late note held then sent or cancelled; organiser branch; quote-backed commitments; Glass Status + "please don't" blocks notes server-side; QR connect (both cards, today's folder, idempotent); receipts approve / edit / **hard delete** (nothing left anywhere) and only the subject can act; "who remembers me" + "forget me"; vault folders, merge, search, roles, promises; Same Card proposed → both lock → follow-ups with Share; T-10 and due-soon nudges sent once; bot commands and buttons (through grammY with a stubbed Telegram API); webhook secret; Telegram initData HMAC (tamper, wrong bot, stale); store contract (also runs against Supabase when given a project) |
 | G2 (`cd g2-app && npm test`) | **46 passing**: every screen flow (incl. Same Card), byte limits, SDK `validateEvenHubPageContainer`, wearer-only audio, and **every lens string uses only glyphs the G2 font draws** (✓ ✎ ✗ render as nothing — found in the simulator) |
 | Mini App (`cd telegram-app && npm test`) | 4 passing + `tsc` + Vite build; driven in headless Chrome for the screenshots above |
-| Interpreter eval (`npm run eval`) | Rules engine (no keys): 50/50 commands, 30/30 minute values, 10/10 people, commitment precision 1.00 / recall 1.00. Author-written set (not independent); Claude scores get added when `ANTHROPIC_API_KEY` is set |
+| Interpreter eval (`npm run eval`) | Rules engine (no keys): 50/50 commands, 30/30 minute values, 10/10 people, commitment precision 1.00 / recall 1.00. Groq `gpt-oss-120b`: 50/50 commands, 30/30 minute values, 8/10 people, commitment precision 1.00 / recall 0.83, median 0.6 s per command and 0.8 s per note. Author-written set (not independent), scored by exact string match |
 | Build | One Docker image (API + bot + Mini App); CI builds it and boots it. `evenhub pack` → `recall.ehpk` |
-| Not yet verified | Real Telegram bot, Google, Supabase, Groq, Claude (need your keys); G2 hardware |
+| Live (29 Nov, recall.aexiz.in) | Real Telegram bot (`/start`, pairing, Mini App inside Telegram), Google sign-in and Calendar read, and a real spoken note through `/api/voice`: Groq Whisper, then Groq `gpt-oss-120b`, back as a lens card with both promises quoted verbatim in 3.0 s; saved and shown in the Mini App vault |
+| Not yet verified | Supabase (the live server runs on the in-memory store until it is set), a voice note captured by the simulator or the G2 microphone (the live test sent synthesised speech to the same endpoint), G2 hardware |
 
 ## Tracks
 
 | Track | Integration |
 |---|---|
-| **04 · AI Assistants & Work (primary)** | Google Calendar (write with undo), Claude (intent, extraction, drafts), Groq Whisper |
+| **04 · AI Assistants & Work (primary)** | Google Calendar (write with undo), Groq `gpt-oss-120b` (intent, extraction, drafts), Groq Whisper |
 | **01 · Messaging & News (secondary)** | Telegram bot + Mini App as the people vault, consent receipts and follow-ups |
 | **Special: Best Telegram Integration** | $1,000 — eligible |
 
@@ -117,7 +120,7 @@ Everything runs end to end: the G2 app in Even's official simulator, the Telegra
 | App runs in the background | **Cut** | Even Hub apps are foreground-only |
 | Merge animation | **Stretch** (merge logic later) | Time |
 | Track 01 primary | **Track 04 primary + 01 + Best Telegram** | Track 04 has ~10 entries vs 31 in Messaging, and calendar writes are its brief |
-| **Kept:** Telegram bot + Mini App vault, player cards, role badges, folders by event, Hono + Supabase + Groq + Claude, Anton/Megh workstream split | | |
+| **Kept:** Telegram bot + Mini App vault, player cards, role badges, folders by event, Hono + Supabase + Groq, Anton/Megh workstream split | | |
 
 ---
 
