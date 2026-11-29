@@ -42,15 +42,6 @@ function rateLimit(limit: number, windowMs: number) {
   }
 }
 
-/** Proper nouns from the meeting (title, place, people) to help speech-to-text spell them. */
-async function vocabularyFor(d: Deps, u: User, eventId?: string): Promise<string | undefined> {
-  if (!eventId || d.cfg.demoMode) return undefined
-  const ev = await d.calendar.getEvent(u.id, eventId).catch(() => undefined)
-  if (!ev) return undefined
-  const words = [ev.title, ev.location, ...ev.attendees.filter((a) => !a.self).map((a) => a.name || a.email.split('@')[0])].filter(Boolean)
-  return words.length ? words.join(', ') : undefined
-}
-
 export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
   const app = new Hono<Env>()
   if (process.env.NODE_ENV !== 'test') app.use('*', logger())
@@ -212,7 +203,7 @@ export function createApp(d: Deps, opts: { bot?: Bot } = {}) {
     await d.glass.setState(u, 'processing', captureId)
     try {
       const hint = d.cfg.demoMode ? c.req.header('x-demo-transcript') ?? undefined : undefined
-      const transcript = await d.transcriber.transcribe(buf, hint, await vocabularyFor(d, u, eventId))
+      const transcript = await d.transcriber.transcribe(buf, hint)
       if (!transcript) return c.json({ kind: 'empty', message: "Didn't catch that" })
       if (mode === 'note') {
         const note = await d.notes.propose(u, transcript, { captureId, eventId, personId })
