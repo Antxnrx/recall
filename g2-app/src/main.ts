@@ -33,17 +33,31 @@ if (created !== 0) {
 }
 
 let shown: View = initial
-let writing: Promise<unknown> = Promise.resolve()
+let latest: View = initial
+let painting = false
 function paint(view: View) {
-  // Serialize writes; only send containers whose text changed.
-  writing = writing.then(async () => {
-    for (const k of Object.keys(CONTAINERS) as ContainerKey[]) {
-      if (view[k] === shown[k]) continue
-      const c = CONTAINERS[k]
-      const ok = await bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID: c.containerID, containerName: c.containerName, content: view[k] || ' ' }))
-      if (ok) shown = { ...shown, [k]: view[k] }
+  // One writer at a time, and it always draws the newest view: animation frames that arrive
+  // while a slow write is in flight are skipped instead of queueing up. Only changed containers are sent.
+  latest = view
+  if (painting) return
+  painting = true
+  void (async () => {
+    try {
+      for (let v = latest; ; v = latest) {
+        for (const k of Object.keys(CONTAINERS) as ContainerKey[]) {
+          if (v[k] === shown[k]) continue
+          const c = CONTAINERS[k]
+          const ok = await bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID: c.containerID, containerName: c.containerName, content: v[k] || ' ' }))
+          if (ok) shown = { ...shown, [k]: v[k] }
+        }
+        if (latest === v) break
+      }
+    } catch (err) {
+      console.error('[recall] paint failed', err)
+    } finally {
+      painting = false
     }
-  }).catch((err) => console.error('[recall] paint failed', err))
+  })()
 }
 
 // ------------------------------------------------------------------ machine
@@ -163,10 +177,32 @@ const GESTURES: Partial<Record<OsEventTypeList, Gesture>> = {
   [OsEventTypeList.LONG_PRESS_RELEASE_EVENT]: 'longPressRelease',
 }
 
+let lastLevelAt = 0
+/** Loudness of a 16-bit PCM frame, scaled so normal speech fills most of the meter. */
+function rmsLevel(pcm: Uint8Array): number {
+  const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength)
+  const n = Math.floor(pcm.byteLength / 2)
+  if (!n) return 0
+  let sum = 0
+  for (let i = 0; i < n; i++) {
+    const v = view.getInt16(i * 2, true) / 32768
+    sum += v * v
+  }
+  return Math.min(1, Math.sqrt(sum / n) * 4)
+}
+
 bridge.onEvenHubEvent((event) => {
   const audio = event.audioEvent
   if (audio?.audioPcm) {
-    if (state.name === 'listening') capture.push(audio.audioPcm, audio.speakerRole)
+    if (state.name === 'listening') {
+      capture.push(audio.audioPcm, audio.speakerRole)
+      // Level meter: RMS of this frame (16-bit little-endian PCM), at most 5 updates a second.
+      const now = Date.now()
+      if (now - lastLevelAt >= 200) {
+        lastLevelAt = now
+        dispatch({ type: 'level', value: rmsLevel(audio.audioPcm) })
+      }
+    }
     return
   }
   const t = typeOf(event.sysEvent) ?? typeOf(event.textEvent) ?? typeOf(event.listEvent)
@@ -188,10 +224,18 @@ bridge.onEvenHubEvent((event) => {
 
 // ------------------------------------------------------------------ timers
 const timers: ReturnType<typeof setInterval>[] = []
+// Walking dots while the server works (Whisper + the model take a second or two).
+timers.push(setInterval(() => {
+  if (state.name === 'processing') dispatch({ type: 'anim' })
+}, 400))
 timers.push(setInterval(() => dispatch({ type: 'tick' }), 1000))
 timers.push(setInterval(() => {
   if (state.name === 'pairing' || state.name === 'next' || state.name === 'idle' || state.name === 'attendee') dispatch({ type: 'refresh' })
 }, 30_000))
+// A Same Card waiting for the other person's lock updates within a few seconds of their lock.
+timers.push(setInterval(() => {
+  if (state.name === 'sameCard' && state.card.status === 'waiting') dispatch({ type: 'refresh' })
+}, 5000))
 timers.push(setInterval(() => {
   if (state.name === 'pairing') dispatch({ type: 'refresh' })
   // While listening, check whether someone nearby asked not to be noted.

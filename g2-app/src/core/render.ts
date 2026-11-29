@@ -10,6 +10,16 @@ export interface View {
 
 const BOT = import.meta.env?.VITE_BOT_USERNAME || 'recallg2_bot'
 
+/** A bar of `cells` blocks, `filled` of them solid (■ and · are both in the G2 font). */
+export const bar = (filled: number, cells: number) => '■'.repeat(Math.max(0, Math.min(cells, filled))) + '·'.repeat(Math.max(0, cells - Math.max(0, Math.min(cells, filled))))
+
+/** Live mic level meter: speech typically peaks around 0.3-0.6 RMS after the gain below. */
+export const meter = (level = 0, cells = 16) => bar(Math.round(Math.sqrt(level) * cells), cells)
+
+/** "Working" dots that walk, so a slow server reads as busy rather than stuck. */
+const DOTS = ['·', '· ·', '· · ·', '  · ·', '    ·', '']
+export const dots = (frame = 0) => DOTS[frame % DOTS.length]
+
 export function render(s: State): View {
   switch (s.name) {
     case 'booting':
@@ -48,15 +58,17 @@ export function render(s: State): View {
     case 'confirm':
       return { title: 'CONFIRM', body: block([s.text]), footer: 'tap: yes · 2× tap: cancel' }
     case 'undo':
-      return { title: 'DONE', body: block([s.text]), footer: `tap: UNDO (${s.secondsLeft})` }
+      // The undo window drains visibly: one block per second left.
+      return { title: 'DONE', body: block([s.text, '', bar(s.secondsLeft, s.totalSeconds ?? s.secondsLeft)]), footer: `tap: UNDO (${s.secondsLeft})` }
     case 'listening':
       return {
-        title: line(`● LISTENING · ${s.seconds}s`),
-        body: s.mode === 'note' ? block(['Only your voice is kept.', 'Release to finish.']) : block(['Say "push 20"', 'or "tell them 10 late".']),
+        // The dot blinks like a recording light; the meter moves with your voice.
+        title: line(`${s.seconds % 2 ? '○' : '●'} LISTENING · ${s.seconds}s`),
+        body: block([meter(s.level), '', ...(s.mode === 'note' ? ['Only your voice is kept.', 'Release to finish.'] : ['Say "push 20"', 'or "tell them 10 late".'])]),
         footer: '2× tap: cancel',
       }
     case 'processing':
-      return { title: 'RECALL', body: '…', footer: '' }
+      return { title: 'RECALL', body: block(['Working', dots(s.frame)]), footer: '' }
     case 'note':
       return { title: line(s.lines[0] ?? 'SAVE NOTE?'), body: block(s.lines.slice(1)), footer: 'tap: save · 2× tap: discard' }
     case 'sameCard':
