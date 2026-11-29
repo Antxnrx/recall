@@ -75,7 +75,7 @@ export async function buildDeps(cfg: Config, o: DepOverrides = {}): Promise<Deps
       mailer ??= new GmailMailer(google.accessToken)
     }
   }
-  const transcriber = o.transcriber ?? (cfg.groqApiKey && !cfg.demoMode ? new GroqTranscriber(cfg.groqApiKey, cfg.groqModel) : new FakeTranscriber())
+  const transcriber = o.transcriber ?? (cfg.groqApiKeys.length && !cfg.demoMode ? new GroqTranscriber(cfg.groqApiKeys, cfg.groqModel) : new FakeTranscriber())
   const interpreter = o.interpreter ?? (cfg.anthropicApiKey ? new ClaudeInterpreter(cfg.anthropicApiKey, cfg.anthropicModel) : new RulesInterpreter())
   const messenger = o.messenger ?? (cfg.telegram.botToken ? await grammyMessenger(cfg.telegram.botToken) : new FakeMessenger())
   const meetings = new Meetings(store, calendar, mailer, ledger, bus, { lookaheadMinutes: cfg.lookaheadMinutes, undoWindowMs: cfg.undoWindowMs, noteSendDelayMs: o.noteSendDelayMs ?? 8_000, now, messenger })

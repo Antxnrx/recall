@@ -25,24 +25,49 @@ export interface Transcriber {
   transcribe(pcm: Uint8Array, hint?: string): Promise<string>
 }
 
+/** Statuses where another key may succeed: rate limit, bad/revoked key, Groq-side failure. */
+const TRY_NEXT_KEY = new Set([401, 403, 429, 500, 502, 503, 504])
+
+/**
+ * Groq Whisper. With several keys, calls go round robin (one key per call), and a call that hits a
+ * rate limit, a rejected key or a Groq-side error is retried once on each of the other keys.
+ */
 export class GroqTranscriber implements Transcriber {
-  constructor(private apiKey: string, private model: string, private fetchImpl: typeof fetch = fetch) {}
+  private keys: string[]
+  private next = 0
+
+  constructor(apiKeys: string | string[], private model: string, private fetchImpl: typeof fetch = fetch) {
+    this.keys = (Array.isArray(apiKeys) ? apiKeys : [apiKeys]).map((k) => k.trim()).filter(Boolean)
+    if (this.keys.length === 0) throw new Error('GroqTranscriber needs at least one API key')
+  }
 
   async transcribe(pcm: Uint8Array): Promise<string> {
     if (pcm.length < SAMPLE_RATE * 2 * 0.3) return '' // < 300 ms: nothing useful
-    const form = new FormData()
-    form.append('file', new Blob([new Uint8Array(pcmToWav(pcm))], { type: 'audio/wav' }), 'audio.wav')
-    form.append('model', this.model)
-    form.append('response_format', 'json')
-    form.append('language', 'en')
-    const res = await this.fetchImpl('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${this.apiKey}` },
-      body: form,
-    })
-    if (!res.ok) throw new Error(`Groq STT ${res.status}: ${(await res.text()).slice(0, 200)}`)
-    const data = (await res.json()) as { text?: string }
-    return (data.text ?? '').trim()
+    const wav = new Uint8Array(pcmToWav(pcm))
+    const start = this.next
+    this.next = (this.next + 1) % this.keys.length
+    let lastError = ''
+    for (let i = 0; i < this.keys.length; i++) {
+      const slot = (start + i) % this.keys.length
+      const form = new FormData()
+      form.append('file', new Blob([wav], { type: 'audio/wav' }), 'audio.wav')
+      form.append('model', this.model)
+      form.append('response_format', 'json')
+      form.append('language', 'en')
+      const res = await this.fetchImpl('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.keys[slot]}` },
+        body: form,
+      })
+      if (res.ok) {
+        const data = (await res.json()) as { text?: string }
+        return (data.text ?? '').trim()
+      }
+      lastError = `Groq STT ${res.status} (key ${slot + 1}/${this.keys.length}): ${(await res.text()).slice(0, 200)}`
+      if (!TRY_NEXT_KEY.has(res.status)) break
+      if (i < this.keys.length - 1) console.warn(`${lastError}; trying the next key`)
+    }
+    throw new Error(lastError)
   }
 }
 

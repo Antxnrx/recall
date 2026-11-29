@@ -7,7 +7,7 @@ import { formatTime, parseMinutes, parseWhen } from '../src/services/timeparse.j
 import { RulesInterpreter } from '../src/services/interpreter.js'
 import { validateCommitments } from '../src/services/notes.js'
 import { fitBytes, utf8Len } from '../src/services/text.js'
-import { pcmToWav } from '../src/providers/stt.js'
+import { GroqTranscriber, SAMPLE_RATE, pcmToWav } from '../src/providers/stt.js'
 import { buildRawMessage } from '../src/providers/mail.js'
 
 describe('crypto', () => {
@@ -133,5 +133,39 @@ describe('display + encoding helpers', () => {
   it('builds Gmail raw messages without header injection', () => {
     const raw = Buffer.from(buildRawMessage('a@b.c\r\nBcc: evil@x.y', 'Hi\r\nBcc: x', 'body'), 'base64url').toString()
     expect(raw).not.toMatch(/\r\nBcc:/)
+  })
+})
+
+describe('GroqTranscriber key rotation', () => {
+  const pcm = new Uint8Array(SAMPLE_RATE * 2) // 1 s of silence
+  const fakeFetch = (status: (key: string) => number, seen: string[]) =>
+    (async (_url: unknown, init?: RequestInit) => {
+      const key = String((init?.headers as Record<string, string>).Authorization).replace('Bearer ', '')
+      seen.push(key)
+      const s = status(key)
+      return new Response(s === 200 ? JSON.stringify({ text: ` ${key} ` }) : 'nope', { status: s })
+    }) as typeof fetch
+
+  it('uses the keys round robin, one per call', async () => {
+    const seen: string[] = []
+    const t = new GroqTranscriber(['a', 'b', 'c'], 'm', fakeFetch(() => 200, seen))
+    const out = [await t.transcribe(pcm), await t.transcribe(pcm), await t.transcribe(pcm), await t.transcribe(pcm)]
+    expect(out).toEqual(['a', 'b', 'c', 'a'])
+  })
+
+  it('falls through a rate-limited or rejected key to the next one', async () => {
+    const seen: string[] = []
+    const t = new GroqTranscriber(['a', 'b', 'c'], 'm', fakeFetch((k) => (k === 'a' ? 429 : k === 'b' ? 401 : 200), seen))
+    expect(await t.transcribe(pcm)).toBe('c')
+    expect(seen).toEqual(['a', 'b', 'c'])
+  })
+
+  it('throws after every key fails, and does not retry a bad request', async () => {
+    const seen: string[] = []
+    await expect(new GroqTranscriber(['a', 'b'], 'm', fakeFetch(() => 429, seen)).transcribe(pcm)).rejects.toThrow(/429/)
+    expect(seen).toEqual(['a', 'b'])
+    const seen2: string[] = []
+    await expect(new GroqTranscriber(['a', 'b'], 'm', fakeFetch(() => 400, seen2)).transcribe(pcm)).rejects.toThrow(/400/)
+    expect(seen2).toEqual(['a'])
   })
 })
