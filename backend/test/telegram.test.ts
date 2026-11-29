@@ -455,3 +455,43 @@ describe('Photo and bio on connect', () => {
     expect(r.ownerCard.linkedUserId).toBe(r.scanner.id)
   })
 })
+
+describe('Inline mode', () => {
+  it('shares your card into any chat with your connect link and live mic status', async () => {
+    const w = await world()
+    const bot = createBot(w.deps, BOT_TOKEN, BOT_INFO)
+    const calls: { method: string; payload: Record<string, unknown> }[] = []
+    bot.api.config.use(async (_prev, method, payload) => {
+      calls.push({ method, payload: payload as Record<string, unknown> })
+      return { ok: true, result: true as never }
+    })
+    let n = 1
+    const inline = async (tg: typeof MEGH | typeof EVE, query: string) => {
+      await bot.handleUpdate({ update_id: n++, inline_query: { id: `iq${n}`, from: { ...tg, is_bot: false }, query, offset: '' } } as never)
+      return calls.filter((c) => c.method === 'answerInlineQuery').at(-1)!.payload as { results: { id: string; title: string; input_message_content: { message_text: string }; reply_markup: { inline_keyboard: { text: string; url: string }[][] } }[]; is_personal: boolean; cache_time: number }
+    }
+
+    const me = await w.get('/api/app/me')
+    const r = await inline(MEGH, '')
+    expect(r.is_personal).toBe(true)
+    expect(r.cache_time).toBe(0)
+    const card = r.results.find((x) => x.id === 'card')!
+    expect(card.input_message_content.message_text).toContain('comes to you first')
+    expect(card.reply_markup.inline_keyboard[0][0]).toMatchObject({ text: '🤝 Connect with Megh', url: me.body.connect_url })
+    expect(card.reply_markup.inline_keyboard[1][0].url).toBe(me.body.status_url)
+
+    // A Same Card Megh made with Sarah shows up, and a query by her name finds it.
+    const code = new URL(me.body.connect_url).searchParams.get('start')!.slice(2)
+    const c = await w.deps.connect.connect(SARAH, code)
+    await w.deps.notes.propose(w.megh.user, "I'll send her the audit report by Friday. She will intro me to Raj.", { personId: c.ownerCard.id }).then((note) => w.app.request(`/api/notes/${note.id}/confirm`, { method: 'POST', headers: { authorization: `Bearer ${w.megh.token}` } }))
+    const sc = await w.deps.sameCards.create(w.megh.user, c.ownerCard.id)
+    const found = await inline(MEGH, 'sar')
+    expect(found.results.map((x) => x.id)).toEqual([`sc:${sc.id}`])
+    expect(found.results[0].input_message_content.message_text).toContain('Same Card: Megh and Sarah')
+    expect(found.results[0].reply_markup.inline_keyboard[0][0].url).toBe(w.deps.sameCards.counterpartLink(sc))
+
+    // Someone who never used Recall still gets a card to share (they become a user, like /start).
+    const eve = await inline(EVE, 'card')
+    expect(eve.results[0].reply_markup.inline_keyboard[0][0].text).toBe('🤝 Connect with Eve')
+  })
+})

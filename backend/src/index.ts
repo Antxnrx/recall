@@ -36,7 +36,7 @@ if (bot) {
     const url = `${cfg.publicBaseUrl}/api/telegram/webhook`
     const registerWebhook = async (attempt: number): Promise<void> => {
       try {
-        await bot.api.setWebhook(url, { secret_token: cfg.telegram.webhookSecret, allowed_updates: ['message', 'callback_query'], drop_pending_updates: false })
+        await bot.api.setWebhook(url, { secret_token: cfg.telegram.webhookSecret, allowed_updates: ['message', 'callback_query', 'inline_query'], drop_pending_updates: false })
         console.log(`Telegram @${bot.botInfo.username}: webhook ${url}`)
       } catch (e) {
         console.warn(`[bot] setWebhook failed (attempt ${attempt}), retrying in 60 s: ${(e as Error).message}`)
@@ -46,7 +46,7 @@ if (bot) {
     await registerWebhook(1)
   } else {
     await bot.api.deleteWebhook()
-    void bot.start({ allowed_updates: ['message', 'callback_query'], onStart: (i) => console.log(`Telegram @${i.username}: long polling`) })
+    void bot.start({ allowed_updates: ['message', 'callback_query', 'inline_query'], onStart: (i) => console.log(`Telegram @${i.username}: long polling`) })
   }
 }
 

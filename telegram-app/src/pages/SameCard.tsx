@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { Bullets, Button, C, Card, ErrorBox, Loading, Page, Section } from '../components/ui'
 import { api } from '../lib/api'
 import { itemText, shareUrl } from '../lib/format'
-import { haptic, openLink } from '../lib/tg'
+import { haptic, inTelegram, openLink, shareInline } from '../lib/tg'
 import type { SameCard } from '../types'
 
 export default function SameCardPage() {
@@ -84,6 +84,13 @@ export default function SameCardPage() {
                 >
                   {copied ? 'Copied ✓' : 'Copy link'}
                 </Button>
+                {inTelegram() && (
+                  <div style={{ marginTop: 8 }}>
+                    <Button kind="primary" onClick={() => shareInline(other)}>
+                      Send to {other} in Telegram
+                    </Button>
+                  </div>
+                )}
               </Card>
             </Section>
           )}

@@ -115,6 +115,7 @@ Backend events (`backend/src/services/events.ts`) → Telegram messages (`backen
 | `/start c_<code>` (from someone's QR) | Connect: both people get each other's card, filed in today's folder; future notes about either go out as receipts |
 | `/pair CODE` or just `CODE` | Pair glasses → **Connect Google Calendar** button |
 | `/google`, `/qr`, `/help` | Connect Google, your QR links, help |
+| `@RecallNextMovebot` in any chat (inline mode) | Share your Recall card (Connect + "Is the mic on?" buttons) or a Same Card you made ("Open and lock" link) into any chat. Also from the Mini App: **Send my card in a chat** (My QR) and **Send to … in Telegram** (Same Card). Needs `/setinline` in @BotFather |
 | Receipt buttons | ✓ Approve · ✎ Edit (opens Mini App) · 🗑 Delete → "Yes, delete it for good" (hard delete) |
 | 🔒 Lock | Lock a Same Card from chat |
 | ✓ Done | Mark a promise done from its reminder |

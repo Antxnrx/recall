@@ -30,6 +30,21 @@ export function openLink(url: string) {
   } else window.open(url, '_blank', 'noopener')
 }
 
+/**
+ * Opens Telegram's chat picker with "@bot <query>" in the input, so the bot's inline results
+ * (your card, a Same Card) can be sent into any chat. Returns false outside Telegram.
+ */
+export function shareInline(query: string): boolean {
+  const tg = window.Telegram?.WebApp as unknown as { switchInlineQuery?: (q: string, types?: string[]) => void } | undefined
+  if (!inTelegram() || !tg?.switchInlineQuery) return false
+  try {
+    tg.switchInlineQuery(query, ['users', 'groups', 'channels'])
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Telegram's back button on sub-pages. */
 export function useBack(enabled = true) {
   const navigate = useNavigate()
