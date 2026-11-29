@@ -28,7 +28,7 @@ Recall is a two-surface product sharing one people graph.
 - **Share from any chat:** type @RecallNextMovebot in any Telegram chat to send your Recall card (connect, and check whether the mic is on) or a Same Card for the other person to lock.
 - **The vault (Mini App):** everyone you've met as player cards, grouped into folders by day or event, searchable.
 
-**For the person across the table** — the part nobody else builds.
+**For the person across the table** — the part memory tools leave out.
 - **Glass Status:** scanning your Recall QR opens a live page: "mic off" or "listening to Megh only · 0:04". No app, no account.
 - **Please don't:** one tap on that page and the wearer's lens shows "Sarah asked: no notes · discarded". The server refuses to save anything from that capture or the next 2 minutes.
 - **Consent ledger:** every capture, decline, save, calendar move and lock is appended to a tamper-evident hash chain. It never stores note content.
@@ -39,10 +39,10 @@ No camera. No hidden notes. Raw audio never stored. Events never deleted.
 
 ## Why
 
-- **The judges score "read and write" first — and nobody writes.** All 15+ calendar apps in the Even Hub store and both calendar entries in this hackathon are read-only. Recall moves the meeting.
-- **Consent-first people memory doesn't exist anywhere** we looked: personal CRMs (Clay, Dex, Folk, Monica, Covve), AI wearables (Limitless, Bee, Omi, Plaud), the 891 Even Hub apps, or the ~71 submissions.
-- **It's Even's philosophy as a product:** camera-free, quiet, "the default has to be collect nothing".
-- **It's TVM's thesis as a product:** Telegram is structural — identity, receipts, follow-ups and the Mini App. No other submission ships a Mini App.
+- **Read and write, in one tap.** The judges score "read and write" first. Recall reads your next meeting and the people in it, and writes back: it moves the event in Google Calendar (guests notified, 5-second undo), files a note with the promises you made, and locks the next steps you both agreed.
+- **The person across the table gets a say.** Plenty of tools remember people or catch promises for the wearer. Recall is built around the other person: a live "is the mic on?" page, a "please don't" the server enforces, a receipt for every note that they can approve, correct or delete for good, and "forget me". When we read all 263 entries on 29 Nov, we found none that gives the other person these controls.
+- **It's Even's philosophy as a product:** camera-free, quiet, "the default has to be collect nothing". Raw audio is never stored, and only the wearer's voice is kept.
+- **It's TVM's thesis as a product:** Telegram is the identity and the consent (scanning the QR is the opt-in), and it carries receipts, Same Cards, follow-ups, the Mini App and inline sharing from any chat. Recall never asks for anyone's Telegram login: everything runs on the official Bot API.
 
 Full analysis in [docs/RESEARCH.md](docs/RESEARCH.md).
 
@@ -73,8 +73,8 @@ Everything runs end to end: the G2 app in Even's official simulator, the Telegra
 | Mini App (`cd telegram-app && npm test`) | 4 passing + `tsc` + Vite build; driven in headless Chrome for the screenshots above |
 | Interpreter eval (`npm run eval`) | Rules engine (no keys): 50/50 commands, 30/30 minute values, 10/10 people, commitment precision 1.00 / recall 1.00. Groq `gpt-oss-120b`: 50/50 commands, 30/30 minute values, 10/10 people, commitment precision 1.00 / recall 1.00, median 0.6 s per command and 0.8 s per note. Author-written set (not independent), scored by exact string match |
 | Build | One Docker image (API + bot + Mini App); CI builds it and boots it. `evenhub pack` → `recall.ehpk` |
-| Live (29 Nov, recall.aexiz.in) | Real Telegram bot (`/start`, pairing, Mini App inside Telegram), Google sign-in and Calendar read, and a real spoken note through `/api/voice`: Groq Whisper, then Groq `gpt-oss-120b`, back as a lens card with both promises quoted verbatim in 3.0 s; saved and shown in the Mini App vault |
-| Not yet verified | Supabase (the live server runs on the in-memory store until it is set), a voice note captured by the simulator or the G2 microphone (the live test sent synthesised speech to the same endpoint), G2 hardware |
+| Live (29 Nov, recall.aexiz.in, Supabase) | The G2 app in the simulator against the live server, with a real Google Calendar and real speech through the simulator microphone: pairing by Telegram, Google sign-in, the next meeting on the lens, **the event moved in Google Calendar and moved back by undo**, notes about a guest with promises and due dates, the receipt sent to them on Telegram, "please don't" from the live status page blocking notes for 2 minutes, Same Card locked on the lens and by the other person through the link, follow-up drafts to both, inline sharing from any chat. Data in Supabase survives restarts |
+| Not yet verified | G2 hardware (only the simulator); `speakerRole` tagging, which only real glasses provide |
 
 ## Tracks
 
@@ -98,16 +98,23 @@ Everything runs end to end: the G2 app in Even's official simulator, the Telegra
 
 ---
 
-## Scorecard (internal estimate)
+## Judging criteria → evidence
 
-| Criterion | Weight | Score | Why |
-|---|---|---|---|
-| Usefulness on G2 | 30% | 5 | Meetings are a daily moment for Even's buyers (professionals 30–50, a third executives) |
-| Read and write | 25% | 5 | Three real writes — calendar move, receipt actions, Same Card lock + follow-up — each one tap, previewed, undoable |
-| Technical execution | 20% | 4 | If P0–P1 are real, tested and measured |
-| UX for display and voice | 15% | 4 | One card, quiet lens, built for 576×288 |
-| Business potential and safety | 10% | 5 | Only your voice, consent receipts, no camera, never deletes |
-| **Total** | | **93 / 100** | ≈95 executed with proof · ≈59 if mocked |
+| Criterion | Weight | Where to see it |
+|---|---|---|
+| Usefulness on G2 | 30% | The three moments around a meeting: who's next, running late, the note after. Lens screenshots above |
+| Read and write | 25% | One tap moves the event in Google Calendar (guests notified, undo); one tap saves a note; one tap locks a Same Card. Each is previewed first |
+| Technical execution | 20% | 86 backend + 47 G2 + 4 Mini App tests, CI, interpreter eval, live server on Supabase, the live simulator run above |
+| UX for display and voice | 15% | One card per screen, every string within the G2 font and byte limits, live mic meter, hold-to-talk with only your voice kept |
+| Business potential and safety | 10% | No camera, raw audio never stored, receipts with hard delete, "please don't" enforced by the server, consent ledger, privacy policy at [recall.aexiz.in/privacy](https://recall.aexiz.in/privacy) |
+
+---
+
+## What existed before Nov 23
+
+Nothing of Recall. The first commit is on 25 Nov 2026, and all of the code, docs and design were written during the hackathon (25–29 Nov).
+
+Used as-is: the Even Hub SDK, CLI and simulator; open-source libraries (Hono, grammY, supabase-js, zod, chrono-node, React, React Router, @twa-dev/sdk, qrcode, Vite, Vitest, the Geist font under the OFL); and the APIs of Telegram (Bot API, Mini Apps), Google Calendar and Gmail, Groq (Whisper and `gpt-oss-120b`) and Supabase.
 
 ---
 
@@ -120,7 +127,7 @@ Everything runs end to end: the G2 app in Even's official simulator, the Telegra
 | Build cards live from ambient audio of the other person | **Replaced** by "only hears you" + consent receipts | Recording bystanders is what Even's CEO campaigns against; Even already ships Conversate |
 | App runs in the background | **Cut** | Even Hub apps are foreground-only |
 | Merge animation | **Stretch** (merge logic later) | Time |
-| Track 01 primary | **Track 04 primary + 01 + Best Telegram** | Track 04 has ~10 entries vs 31 in Messaging, and calendar writes are its brief |
+| Track 01 primary | **Track 04 primary + 01 + Best Telegram** | Moving a meeting and drafting follow-ups are Track 04's brief; Telegram carries the people side |
 | **Kept:** Telegram bot + Mini App vault, player cards, role badges, folders by event, Hono + Supabase + Groq, Anton/Megh workstream split | | |
 
 ---
@@ -131,5 +138,6 @@ Everything runs end to end: the G2 app in Even's official simulator, the Telegra
 - Demo video ≤ 3 min (simulator), opening on a write
 - Short description: problem, who it's for, how it works, tracks
 - Up to 5 feature requests for Even; packaged `.ehpk`
+- Submission text: [docs/SUBMISSION.md](docs/SUBMISSION.md)
 
 **Deadline: 29 Nov 23:59 Dubai = 30 Nov 01:29 IST. Submit by 22:00 IST on 29 Nov.**

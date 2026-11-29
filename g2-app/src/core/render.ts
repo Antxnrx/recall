@@ -8,7 +8,7 @@ export interface View {
   footer: string
 }
 
-const BOT = import.meta.env?.VITE_BOT_USERNAME || 'recallg2_bot'
+const BOT = import.meta.env?.VITE_BOT_USERNAME || 'RecallNextMovebot'
 
 /** A bar of `cells` blocks, `filled` of them solid (■ and · are both in the G2 font). */
 export const bar = (filled: number, cells: number) => '■'.repeat(Math.max(0, Math.min(cells, filled))) + '·'.repeat(Math.max(0, cells - Math.max(0, Math.min(cells, filled))))
