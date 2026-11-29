@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "backend/site/index.html"
+        ],
+        "createdAt": "2026-11-29T15:09:30.293Z",
+        "reason": "Intentional: hero lens reel crossfades 5 real G2 screenshots; frames 2-5 start at opacity 0 and are shown in turn by the page script"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "backend/site/index.html"
+        ],
+        "createdAt": "2026-11-29T15:09:38.289Z",
+        "reason": "Intentional: only the 40-62px display headings use 1.04-1.08 leading; body copy is 1.6"
+      }
+    ]
+  }
+}
