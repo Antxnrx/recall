@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { Button, C, Card, ErrorBox, Loading, Page, Section } from '../components/ui'
 import { api } from '../lib/api'
-import { openLink } from '../lib/tg'
+import { inTelegram, openLink, shareInline } from '../lib/tg'
 import type { Me } from '../types'
 
 export default function MePage() {
@@ -46,6 +46,11 @@ export default function MePage() {
                 <Button onClick={() => openLink(me.status_url)}>Open status page</Button>
                 <Button onClick={() => copy(me.connect_url)}>{copied ? 'Copied ✓' : 'Copy connect link'}</Button>
               </div>
+              {inTelegram() && (
+                <Button kind="primary" onClick={() => shareInline('card')}>
+                  Send my card in a chat
+                </Button>
+              )}
             </Card>
           </Section>
 

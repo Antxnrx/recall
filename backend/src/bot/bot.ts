@@ -9,6 +9,7 @@ import { ReceiptError } from '../services/receipts.js'
 import { SameCardError } from '../services/sameCard.js'
 import { firstName } from '../services/text.js'
 import { ensureTelegramUser } from '../services/users.js'
+import { registerInline } from './inline.js'
 import { keyboard } from './messenger.js'
 
 const PAIR_CODE = /^[A-HJ-NP-Z2-9]{6}$/
@@ -34,6 +35,8 @@ export function createBot(d: Deps, token: string, botInfo?: BotInfo) {
   const me = async (ctx: Context) => (await ensureTelegramUser(d.store, ctx.from!)).user
 
   bot.catch((err) => console.error('[bot]', err.error))
+  // Inline mode (@bot in any chat) has no chat, so it is registered before the private-chat filter.
+  registerInline(bot, d)
   // Recall only talks in private chats.
   bot.use(async (ctx, next) => {
     if (ctx.chat && ctx.chat.type !== 'private') return
